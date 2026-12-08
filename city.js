@@ -753,8 +753,9 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
   for (const foot of stance) {
     ctx.save();
     positionSkaterFoot(ctx,foot,boardAngle,skew);
-    shape(ctx,[[-4.5,-2.8],[3.5,-3.15],[5.4,-3.9],[8.2,-2.5],
-      [8.6,-.6],[8.2,2.5],[5.4,3.9],[3.5,3.15],[-4.5,2.8]],'#eee4d6',ink,1.15);
+    shape(ctx,[[-4.5,-2.8],[3.5,-3.15],[6.3,-3.8],[8.5,-3.2],
+      [9.2,-1.7],[9.2,1.7],[8.5,3.2],[6.3,3.8],[3.5,3.15],[-4.5,2.8]],
+      '#fff9ee',ink,.65);
     ctx.restore();
   }
 
