@@ -28,7 +28,7 @@ const map = document.querySelector('#map').getContext('2d');
 const clock = document.querySelector('#time');
 const record = document.querySelector('#record');
 const play = document.querySelector('#play');
-const playLabel = play.querySelector('span');
+const trackLoading = document.querySelector('#track-loading');
 const replay = document.querySelector('#replay');
 const results = document.querySelector('#results');
 const finishTime = document.querySelector('#finish-time');
@@ -474,9 +474,12 @@ function draw(releaseReady) {
     top:Math.min(...corners.map(p => p.y))-36,bottom:Math.max(...corners.map(p => p.y))+36,
   };
   const groundReady = drawGround(ctx,view);
-  if (state==='ready' && play.disabled===groundReady) {
+  if (state==='ready') {
     play.disabled = !groundReady;
-    playLabel.textContent = groundReady ? 'На старт' : 'Загружаем трассу…';
+    if (groundReady && !trackLoading.hidden) {
+      trackLoading.hidden = true;
+      fullscreen.disabled = false;
+    }
   }
   drawBuildings(ctx,backdrop,view,player);
   drawCoastLife(ctx,view,animation,!reducedMotion.matches);

@@ -5,6 +5,8 @@
   --blue: #32469b;
   --orange: #e35e36;
   --line: #cfc2aa;
+  --panel-background: #373657;
+  --panel-text: #fff0d4;
   font-family: system-ui, sans-serif;
   color: var(--ink);
   background: var(--paper);
@@ -24,6 +26,46 @@ h1 span { color: var(--orange); }
 .intro { max-width: 282px; border-left: 2px solid var(--orange); margin: 0 5px 3px 0; padding-left: 14px; font-size: 13px; font-weight: 600; line-height: 1.55; }
 .frame { position: relative; isolation: isolate; overflow: hidden; height: clamp(450px, 65vh, 710px); border: 2px solid var(--ink); border-radius: 12px; box-shadow: 0 5px 0 #262640; background: #d3a580; }
 #city { width: 100%; height: 100%; display: block; cursor: crosshair; }
+.track-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 20px;
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 35%, var(--panel-background), transparent 78%), #2b2848;
+  color: var(--panel-text);
+  font-size: clamp(17px, 2.2vw, 22px);
+  font-weight: 750;
+  letter-spacing: -.025em;
+}
+.track-loading-line {
+  position: relative;
+  width: 84px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #695979;
+}
+.track-loading-line::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 28px;
+  border-radius: inherit;
+  background: #f17d4e;
+  animation: track-loading-sweep 1.25s ease-in-out infinite alternate;
+}
+@keyframes track-loading-sweep {
+  from { transform: translateX(0); }
+  to { transform: translateX(56px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .track-loading-line::after { animation: none; transform: translateX(28px); }
+}
 .clockboard, .route, .start, .notice { position: absolute; }
 .clockboard { top: 16px; left: 16px; display: flex; background: var(--paper); border: 1.5px solid var(--ink); border-radius: 6px; box-shadow: 2px 3px 0 #262640; }
 .clockboard div { display: grid; min-width: 90px; gap: 1px; padding: 8px 11px; }
@@ -106,8 +148,8 @@ kbd { font: 750 11px/1 system-ui, sans-serif; color: var(--ink); background: #ff
   transform: translate(-50%, -50%);
   width: min(328px, calc(100% - 32px));
   border: 3px solid #1f2038;
-  background: #373657;
-  color: #fff0d4;
+  background: var(--panel-background);
+  color: var(--panel-text);
   box-shadow: -4px 0 #1f2038, 4px 0 #1f2038, 0 -4px #1f2038,
     0 4px #1f2038, 6px 8px #211d338c, inset 0 0 0 2px #736187;
 }
