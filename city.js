@@ -738,12 +738,12 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
   }).sort((a,b)=>a.fy-b.fy);
   for (const {side,step,fx,fy} of stance) {
     const hip = [hipX+side*mixPose(6,4.6,step),hipY-mixPose(5,2,step)];
-    const ankle = [fx,fy-3.5];
+    const ankle = [fx,fy-1.6];
+    const denim = side>0 ? '#344864' : '#283a55';
     const knee = [(hipX+fx)*.5+(side*5-dy*5-skew*2)*(1-step)+side*.6*step,
       (hipY+fy)*.5-2];
-    limb(ctx,hip,knee,ankle,[7.35,7.05,6.15],side>0?'#344864':'#283a55');
+    limb(ctx,hip,knee,ankle,[7.35,7.05,6.15],denim);
     line(ctx,[[hip[0]+side*2,hip[1]+6],[knee[0]+side*2,knee[1]+1],[fx+side*2,fy-6]],'#607691',.9);
-    line(ctx,[[fx-4.5,fy-4.7],[fx+4.5,fy-5.4]],'#78869a',1);
     ctx.save();
     ctx.translate(fx,fy-3*step);
     ctx.transform(1,0,skew*(1-step),1,0,0);
@@ -751,14 +751,12 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
     const toStanding = -.18*side-footAngle;
     ctx.rotate(footAngle+Math.atan2(Math.sin(toStanding),Math.cos(toStanding))*step);
     ctx.scale(mixPose(.82,1,step),1);
-    shape(ctx,[[-7.5,-2],[-5.6,-3.4],[.6,-3],[5.4,-3.9],[8.2,-2.5],
-      [8.6,-.6],[8.2,2.5],[5.4,3.9],[.6,3],[-5.6,3.4],[-7.5,2]],
-      '#eee4d6',ink,1.25);
-    oval(ctx,-4.5,0,2.1,2.15,'#566078');
-    line(ctx,[[5.2,-3.2],[5.8,0],[5.2,3.2]],'#ae7775',.85);
-    for (const lace of [-.7,1.1,2.9]) {
-      line(ctx,[[lace-.45,-1.7],[lace+.45,1.7]],'#a48079',.75);
-    }
+    shape(ctx,[[3.5,-3.15],[5.4,-3.9],[8.2,-2.5],[8.6,-.6],
+      [8.2,2.5],[5.4,3.9],[3.5,3.15]],'#eee4d6',ink,1.15);
+    shape(ctx,[[-5,-4.1],[.5,-4.75],[4.5,-4.25],[5.05,0],[4.35,4.35],
+      [-.3,4.95],[-5,4.1]],denim);
+    line(ctx,[[4.5,-4.25],[5.05,0],[4.35,4.35]],ink,1.05);
+    line(ctx,[[2.8,-3.95],[3.25,0],[2.65,4.02]],'#687c96',.85);
     ctx.restore();
   }
 
