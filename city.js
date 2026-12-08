@@ -642,17 +642,17 @@ function drawArm(ctx, shoulder, target, side, color, restElbow, reach = 1) {
 }
 
 function drawSkaterHead(ctx, x, y, facing) {
-  oval(ctx,x,y+7,3.5,5,'#b97d65',ink);
+  oval(ctx,x,y+5.8,3.5,3.2,'#b97d65',ink);
   ctx.beginPath();
-  ctx.moveTo(x-6,y+9);
-  ctx.quadraticCurveTo(x,y+17,x+6,y+9);
+  ctx.moveTo(x-6,y+7);
+  ctx.quadraticCurveTo(x,y+15,x+6,y+7);
   ctx.strokeStyle = '#30364b';
   ctx.lineWidth = 2.4;
   ctx.stroke();
   for (const side of [-1,1]) {
     const earcup = x+side*6.2;
-    oval(ctx,earcup,y+10.3,2.35,3.25,'#b9bec6',ink);
-    line(ctx,[[earcup-.5,y+9],[earcup-.5,y+11]],'#ece5da',.85);
+    oval(ctx,earcup,y+8.3,2.35,3.25,'#b9bec6',ink);
+    line(ctx,[[earcup-.5,y+7],[earcup-.5,y+9]],'#ece5da',.85);
   }
 
   ctx.save();
@@ -755,22 +755,23 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
     ctx.restore();
   }
 
+  const hemY = hipY-2.5;
   ctx.beginPath();
   ctx.moveTo(left[0]-4,left[1]);
   ctx.quadraticCurveTo(chestX,chestY-3,right[0]+4,right[1]-1);
   ctx.lineTo(right[0]+2,right[1]+7);
-  ctx.quadraticCurveTo(hipX+7,hipY-7,hipX+8.7,hipY+1);
-  ctx.quadraticCurveTo(hipX,hipY+3,hipX-8.7,hipY+1);
-  ctx.quadraticCurveTo(hipX-8,hipY-7,left[0]-2,left[1]+7);
+  ctx.quadraticCurveTo(hipX+7,hemY-5,hipX+8.7,hemY);
+  ctx.quadraticCurveTo(hipX,hemY+2,hipX-8.7,hemY);
+  ctx.quadraticCurveTo(hipX-8,hemY-5,left[0]-2,left[1]+7);
   ctx.closePath();
   ctx.fillStyle = '#a9adb5';
   ctx.fill();
   ctx.strokeStyle = ink;
   ctx.lineWidth = 1.55;
   ctx.stroke();
-  line(ctx,[[left[0]+4,left[1]+7],[hipX-5,hipY-4],[hipX-3,hipY-1]],'#777f90',1.2);
-  line(ctx,[[right[0]-4,right[1]+7],[hipX+5,hipY-5]],'#c5c6c8',1.25);
-  line(ctx,[[hipX-6,hipY+.7],[hipX+7,hipY+.3]],'#747b8a',1);
+  line(ctx,[[left[0]+4,left[1]+7],[hipX-5,hemY-4],[hipX-3,hemY-1]],'#777f90',1.2);
+  line(ctx,[[right[0]-4,right[1]+7],[hipX+5,hemY-4]],'#c5c6c8',1.25);
+  line(ctx,[[hipX-6,hemY-.2],[hipX+7,hemY-.55]],'#747b8a',1);
 
   if (finishPose) {
     const carryX = pickup*8, carryY = pickup*-23;
@@ -785,6 +786,6 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
   } else {
     drawArm(ctx,right,rightHand,1,'#364c6e',rightElbow,reachSide > 0 ? reach : 0);
   }
-  drawSkaterHead(ctx,chestX+dx*2,chestY-9,Math.abs(dx)<.17 ? 1 : dx);
+  drawSkaterHead(ctx,chestX+dx*2,chestY-7,Math.abs(dx)<.17 ? 1 : dx);
   ctx.restore();
 }
