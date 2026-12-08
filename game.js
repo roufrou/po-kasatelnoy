@@ -1,5 +1,6 @@
-import { route, paintCity, drawCity, drawLamp, drawBenchCat, drawPlanterTrees, drawRider } from './city.js';
-import { STEP, makeRider, skate, canGrab, canReleaseToAlley } from './skate.js';
+import { paintCity, drawCity, drawLamp, drawBenchCat, drawPlanterTrees, drawRider, drawDebug } from './city.js';
+import { route, makeProgress, advanceProgress, isOnSquare, traceStreet, traceEllipse } from './routes.js';
+import { STEP, makeRider, skate, canGrab, canReleaseToRoad } from './skate.js';
 
 const canvas = document.querySelector('#city');
 const ctx = canvas.getContext('2d');
@@ -22,18 +23,21 @@ const resumeButton = document.querySelector('#resume');
 const soundButton = document.querySelector('#sound');
 const backdrop = paintCity();
 const touchOnly = matchMedia('(any-pointer: coarse) and (not (any-pointer: fine))');
-const openingCamera = {x: 58,y: 409};
+const openingCamera = {x:route.start.x,y:route.start.y+92};
 const camera = {...openingCamera};
 const skew = .235, depth = .84;
-const recordKey = 'tangent.best.v5';
+const recordKey = 'tangent.best.coast.v4';
+const debug = new URLSearchParams(location.search).get('debug') === '1';
+let displayedView;
+let progress = makeProgress();
 let size, baseZoom, pixelRatio;
 let player = makeRider();
 const riderPose = {heading:player.heading,lean:0,reach:0,reachSide:1,gripX:0,gripY:0};
 let finishPose = null;
 let state = 'ready';
-let pointer = null, mouseHeld = false, spaceHeld = false;
+let pointer = null, mouseHeld = false, spaceHeld = false, pushQueued = false;
 let elapsed = 0, animation = 0, last = 0, accumulator = 0;
-let marks = [], markTimer = 0, heldHelp = false;
+let marks = [], markTimer = 0;
 let best = readBest();
 let audio, rolling, rollingVolume, rollingFilter;
 let muted = false;
@@ -122,10 +126,12 @@ function reset() {
   state = 'run';
   Object.assign(camera,openingCamera);
   pointer = null;
-  mouseHeld = spaceHeld = false;
+  mouseHeld = spaceHeld = pushQueued = false;
   elapsed = accumulator = markTimer = 0;
   marks = [];
-  heldHelp = false;
+  progress = makeProgress();
+  displayedView = null;
+  last = 0;
   notice.textContent = '';
   clock.textContent = '00.00';
   overlay.hidden = true;
@@ -147,6 +153,7 @@ function togglePause() {
   if (state !== 'run' && state !== 'paused') return;
   const paused = state === 'run';
   state = paused ? 'paused' : 'run';
+  pushQueued = false;
   last = 0;
   accumulator = 0;
   setPausePanel(paused);
@@ -248,19 +255,24 @@ function steer(event) {
 canvas.addEventListener('pointermove',(event) => {
   if (state === 'run' && event.pointerType !== 'touch') steer(event);
 });
-canvas.addEventListener('pointerdown',(event) => {
-  if (state !== 'run' || event.button !== 0 || event.pointerType === 'touch') return;
+canvas.addEventListener('mousedown',(event) => {
+  if (state !== 'run' || touchOnly.matches || event.sourceCapabilities?.firesTouchEvents) return;
+  if (event.button !== 0 && event.button !== 2) return;
   steer(event);
-  mouseHeld = true;
+  if (event.button === 0) mouseHeld = true;
+  if (event.button === 2) pushQueued = !player.attached && player.pushTime===null;
 });
-window.addEventListener('pointerup',(event) => {
-  if (event.button === 0 && event.pointerType !== 'touch') mouseHeld = false;
+canvas.addEventListener('contextmenu',(event) => {
+  if (state === 'run') event.preventDefault();
+});
+window.addEventListener('mouseup',(event) => {
+  if (event.button === 0) mouseHeld = false;
 });
 window.addEventListener('pointercancel',(event) => {
   if (event.pointerType !== 'touch') mouseHeld = false;
 });
 function clearInput() {
-  mouseHeld = spaceHeld = false;
+  mouseHeld = spaceHeld = pushQueued = false;
   last = 0;
   accumulator = 0;
 }
@@ -288,20 +300,26 @@ function viewZoom() {
   return baseZoom * (.76 + .24 * Math.min(elapsed / 1.1, 1));
 }
 
+function screenToWorld(x,y,view) {
+  const vertical = (y-view.height*.48)/view.zoom/depth;
+  return {x:view.x+(x-view.width*.5)/view.zoom-skew*vertical,y:view.y+vertical};
+}
+
 function cursorWorld() {
-  if (!pointer) return null;
-  const zoom = viewZoom();
-  const vertical = (pointer.y-size.height*.48)/zoom/depth;
-  return {x:camera.x+(pointer.x-size.width*.5)/zoom-skew*vertical,y:camera.y+vertical};
+  return pointer && displayedView ? screenToWorld(pointer.x,pointer.y,displayedView) : null;
 }
 
 function update(dt) {
-  const cleanRelease = canReleaseToAlley(player);
-  const event = skate(player,cursorWorld(),mouseHeld || spaceHeld,dt);
+  const cleanRelease = canReleaseToRoad(player);
+  const from = {x:player.x,y:player.y};
+  const event = skate(player,cursorWorld(),mouseHeld || spaceHeld,dt,pushQueued);
+  pushQueued = false;
   if (event) sound(event === 'release' && cleanRelease ? 'cleanRelease' : event);
-  if (event === 'grab') {
-    heldHelp = true;
-    riderPose.reachSide = route.lamp.x-player.x+skew*(route.lamp.y-player.y) < 0 ? -1 : 1;
+  const activeLamp = player.attached?.lamp;
+  if (activeLamp) {
+    riderPose.reachSide = activeLamp.x-player.x+skew*(activeLamp.y-player.y)<0 ? -1 : 1;
+    riderPose.gripX = activeLamp.x-2-player.x;
+    riderPose.gripY = activeLamp.y-player.y;
   }
   const smoothing = 1-Math.exp(-13*dt);
   const angle = player.heading-riderPose.heading;
@@ -309,10 +327,6 @@ function update(dt) {
   riderPose.lean += (player.slip*8-riderPose.lean)*smoothing;
   riderPose.reach += ((player.attached ? 1 : 0)-riderPose.reach)*smoothing;
   if (!player.attached && riderPose.reach < .002) riderPose.reach = 0;
-  if (player.attached) {
-    riderPose.gripX = route.lamp.x-2-player.x;
-    riderPose.gripY = route.lamp.y-player.y;
-  }
   elapsed += dt;
   const skatingHard = Math.abs(player.slip)>.43 || event === 'bump';
   markTimer += dt;
@@ -323,35 +337,80 @@ function update(dt) {
   }
   while (marks.length && elapsed-marks[0].time>4.5) marks.shift();
 
-  const aimX = player.x+Math.min(260,player.vx*1.65)+Math.max(0,player.y-510)*.22+70;
-  const aimY = Math.min(895,player.y+226);
-  camera.x += (aimX-camera.x)*(1-Math.exp(-3.3*dt));
-  camera.y += (aimY-camera.y)*(1-Math.exp(-3.3*dt));
-  if (player.x >= route.finish) finish();
+  const follow = 1-Math.exp(-4.2*dt);
+  const {left,top,right,bottom} = route.bounds;
+  const aimX = Math.max(left,Math.min(right,player.x+player.vx*1.35));
+  const aimY = Math.max(top,Math.min(bottom,player.y+player.vy*1.35));
+  camera.x += (aimX-camera.x)*follow;
+  camera.y += (aimY-camera.y)*follow;
+
+  if (advanceProgress(progress,from,player)) finish();
 }
 
+const mapLayer = document.createElement('canvas');
+mapLayer.width = map.canvas.width;
+mapLayer.height = map.canvas.height;
+const mapBase = mapLayer.getContext('2d');
+const mapBounds = route.bounds;
+const mapScale = Math.min((mapLayer.width-20)/(mapBounds.right-mapBounds.left),
+  (mapLayer.height-20)/(mapBounds.bottom-mapBounds.top));
+const mapX = x => mapLayer.width/2+(x-(mapBounds.left+mapBounds.right)/2)*mapScale;
+const mapY = y => mapLayer.height/2+(y-(mapBounds.top+mapBounds.bottom)/2)*mapScale;
+mapBase.save();
+mapBase.translate(mapX(0),mapY(0));
+mapBase.scale(mapScale,mapScale);
+mapBase.beginPath();
+const [shoreStart,...shoreRest] = route.shore;
+mapBase.moveTo(shoreStart.x,shoreStart.y);
+for (const p of shoreRest) mapBase.lineTo(p.x,p.y);
+const shoreEnd = shoreRest.at(-1);
+mapBase.lineTo(shoreEnd.x,mapBounds.bottom);
+mapBase.lineTo(mapBounds.right,mapBounds.bottom);
+mapBase.lineTo(mapBounds.right,shoreStart.y);
+mapBase.closePath();
+mapBase.fillStyle = '#567b8d';
+mapBase.fill();
+mapBase.strokeStyle = '#abb5de';
+mapBase.lineCap = mapBase.lineJoin = 'round';
+for (const street of route.roads) {
+  traceStreet(mapBase,street);
+  mapBase.strokeStyle = street.id==='shortcut' ? '#e5a377' :
+    street.id==='coast' || street.id.startsWith('square-') ? '#a7c39a' : '#abb5de';
+  mapBase.lineWidth = street.width+street.sidewalk*2;
+  mapBase.stroke();
+}
+for (const square of route.squares) {
+  traceEllipse(mapBase,square);
+  mapBase.fillStyle = '#d6c6b9';
+  mapBase.fill();
+}
+for (const planter of route.planters) {
+  traceEllipse(mapBase,planter);
+  mapBase.fillStyle = '#84947d';
+  mapBase.fill();
+}
+mapBase.restore();
+
+const {x:finishX,y:finishY,dx:finishDX,dy:finishDY,halfWidth} = route.finish;
+mapBase.beginPath();
+mapBase.moveTo(mapX(finishX-finishDY*halfWidth),mapY(finishY+finishDX*halfWidth));
+mapBase.lineTo(mapX(finishX+finishDY*halfWidth),mapY(finishY-finishDX*halfWidth));
+mapBase.lineWidth = 3;
+mapBase.strokeStyle = '#ffe4a9';
+mapBase.stroke();
+mapBase.beginPath();
+mapBase.arc(mapX(route.start.x),mapY(route.start.y),3.7,0,Math.PI*2);
+mapBase.fillStyle = '#e8d6a8';
+mapBase.fill();
+
 function drawMap() {
-  const sx = x => 29+(x-route.start.x)*.104;
-  const sy = y => 10+(y-route.start.y)*.048;
-  const turnX = sx(115), turnY = sy(914);
-  map.clearRect(0,0,216,76);
+  map.clearRect(0,0,map.canvas.width,map.canvas.height);
+  map.drawImage(mapLayer,0,0);
   map.beginPath();
-  map.moveTo(sx(route.start.x),sy(route.start.y));
-  map.lineTo(sx(route.start.x),turnY-13);
-  map.quadraticCurveTo(sx(route.start.x),turnY,turnX,turnY);
-  map.lineTo(sx(route.finish),turnY);
-  map.lineJoin = 'round';
-  map.lineCap = 'round';
-  map.lineWidth = 6;
-  map.strokeStyle = '#abb5de';
-  map.stroke();
-  map.fillStyle = '#f4e3ba';
-  map.fillRect(sx(route.finish)-1,turnY-6,5,12);
-  map.beginPath();
-  map.arc(sx(player.x),sy(player.y),5.5,0,Math.PI*2);
+  map.arc(mapX(player.x),mapY(player.y),4.3,0,Math.PI*2);
   map.fillStyle = '#ff8b57';
   map.fill();
-  map.lineWidth = 2;
+  map.lineWidth = 1.8;
   map.strokeStyle = '#242844';
   map.stroke();
 }
@@ -381,13 +440,29 @@ function draw(releaseReady) {
   ctx.scale(zoom,zoom);
   ctx.transform(1,0,skew,depth,0,0);
   ctx.translate(-camera.x,-camera.y);
-  drawCity(ctx,backdrop);
-  drawBenchCat(ctx,player,animation);
+  displayedView = {...camera,...size,zoom};
+  const corners = [[0,0],[size.width,0],[0,size.height],[size.width,size.height]]
+    .map(([x,y]) => screenToWorld(x,y,displayedView));
+  const view = {
+    left:Math.min(...corners.map(p => p.x)),right:Math.max(...corners.map(p => p.x)),
+    top:Math.min(...corners.map(p => p.y)),bottom:Math.max(...corners.map(p => p.y)),
+  };
+  drawCity(ctx,backdrop,view,player);
+  const bench = route.catBench;
+  if (bench.x>view.left-50 && bench.x<view.right && bench.y>view.top && bench.y<view.bottom+25) {
+    drawBenchCat(ctx,player,animation);
+  }
   drawTrail();
-  drawLamp(ctx,route.lamp,canGrab(player),player.attached,animation,releaseReady);
+  const candidate = canGrab(player);
+  const active = player.attached?.lamp;
+  for (const lamp of route.lamps) {
+    if (lamp.x<view.left-120 || lamp.x>view.right+40 || lamp.y<view.top-50 || lamp.y>view.bottom+112) continue;
+    drawLamp(ctx,lamp,lamp===candidate,lamp===active,animation,releaseReady && lamp===active);
+  }
   drawPlanterTrees(ctx,player,false);
   drawRider(ctx,player,riderPose,animation,finishPose,skew,state === 'run' || state === 'paused');
   drawPlanterTrees(ctx,player,true);
+  if (debug) drawDebug(ctx,view,player,camera,progress);
   drawMap();
 }
 
@@ -403,17 +478,18 @@ function frame(now) {
     }
     clock.textContent = format(elapsed);
   }
-  const releaseReady = canReleaseToAlley(player);
+  const releaseReady = canReleaseToRoad(player);
   if (state === 'run' && !document.hidden) {
-    notice.textContent = releaseReady ? 'В переулок · отпусти сейчас' :
-      player.attached ? 'Держись, пока скейт не повернёт к переулку' :
+    notice.textContent = releaseReady ? 'Отпусти, чтобы выйти по касательной' :
+      player.attached ? 'Держись до выхода на следующую улицу' :
       canGrab(player) ? 'Зажми ЛКМ или пробел, чтобы схватиться' :
-      !heldHelp && player.y > 485 && player.y < 765 ? 'Фонарь впереди · держись ближе к нему' :
-      elapsed < 4 ? 'Веди курсор туда, куда хочешь ехать' : '';
+      Math.hypot(player.x-route.fork.x,player.y-route.fork.y)<155 ?
+        'Направо · квартал   Оранжевый · срез   Зелёный · набережная' :
+      elapsed < 4 ? 'Веди курсор, чтобы рулить · ПКМ, чтобы оттолкнуться' : '';
   }
   if (audio && rollingVolume) {
     const playing = state === 'run' && !muted && !document.hidden;
-    const onPlaza = player.y > 740 && player.x < 333;
+    const onPlaza = isOnSquare(player.x,player.y);
     const rumble = onPlaza ? .72+.16*Math.sin(elapsed*71) : .65+.12*Math.sin(elapsed*86);
     rollingVolume.gain.setTargetAtTime(playing ? rumble*player.speed*.00073 : 0,audio.currentTime,.045);
     rollingFilter.frequency.setTargetAtTime(390+player.speed*3+Math.abs(player.slip)*630,audio.currentTime,.07);

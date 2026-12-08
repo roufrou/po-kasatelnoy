@@ -1,92 +1,8 @@
-export const route = {
-  west: -190, east: 180, north: -260, south: 1055, turn: 808,
-  end: 1660, finish: 1480,
-  start: { x: -47, y: 35 },
-  lamp: { x: 57, y: 777 },
-  planters: [
-    { x: 686, y: 985, rx: 41, ry: 60, size: 31, variant: 1 },
-    { x: 921, y: 879, rx: 46, ry: 63, size: 35, variant: 0 },
-    { x: 1156, y: 984, rx: 42, ry: 62, size: 32, variant: 1 },
-  ],
-};
+import { PUSH } from './skate.js';
+import { route, canOccupy, traceStreet, traceEllipse, shoreX } from './routes.js';
+
 const ink = '#37354b';
-const paving = ['#a7a5a2', '#afada9', '#b4b1ac', '#a8a6a4', '#a2a19f', '#b0ada7'];
-const plazaPaving = ['#b2aeaa', '#b8b2aa', '#adaaa7', '#bcb6af', '#a9a7a4'];
-const sidewalk = '#dab18a';
-const catBench = [466,782];
-const streetlamps = [
-  [-210,105], [201,252], [-210,419], [200,585], [-210,826],
-  [567,794], [964,795], [1375,793], [362,1080], [808,1079], [1137,1079], [1501,1081],
-];
-const world = { x: -1260, y: -580, width: 3850, height: 2450 };
-const distantBlocks = [
-  [-930,-190,232,330,285,'#a89ba3','#67697e'],
-  [-815,349,205,272,259,'#b5a2a3','#7c747f'],
-  [-790,753,206,278,245,'#927d89','#695d74'],
-  [548,-152,249,354,260,'#ac9ba0','#6c6d83'],
-  [687,124,211,313,303,'#a995a1','#6b6379'],
-  [854,407,258,233,270,'#a49ba2','#68697c'],
-  [1193,370,254,233,295,'#b4a1a1','#7a7184'],
-  [1560,309,246,287,278,'#a18c98','#72667c'],
-];
-
-const streetBlocks = [
-  [-668,-127,191,195,198,2,null,false,true],
-  [-688,223,213,218,156,3,null,true],
-  [-664,583,193,200,176,4,null,false,true],
-  [-686,903,189,222,172,3,null,true],
-  [-449,-256,171,140,147,4,['BOOKS','#625067'],true],
-  [-429,-109,157,143,156,2,['TAILOR','#574a55']],
-  [-444,42,171,132,174,1,['CAFE','#394c50'],true,true],
-  [-419,181,149,135,150,3,null,true],
-  [-457,323,179,128,168,0,['GROCER','#49574b'],true],
-  [-445,459,175,144,157,4,['DELI','#55594f'],true,true],
-  [-441,610,166,130,165,1,null,true],
-  [-419,748,153,154,144,2,['FLOWERS','#665572'],false],
-  [-445,907,171,140,153,3,null,true],
-  [297,-271,158,138,178,1,['FOOD MARKET','#55594f'],true,true],
-  [292,-127,151,144,150,2,['BOOKS','#635567']],
-  [293,25,156,130,167,4,['LAUNDRY','#4d546e'],true],
-  [295,162,165,144,154,0,['RECORDS','#63505e'],true,true],
-  [292,312,158,125,179,1,['CAFE','#3d5253'],true],
-  [301,443,151,112,150,3,null,false],
-  [267,575,104,161,149,2,['FLOWERS','#4f5c55']],
-  [376,583,107,153,162,1,['DELI','#49534e'],true],
-  [488,567,111,170,182,0,['RECORDS','#534657'],true,true],
-  [604,599,110,143,148,4,['DINER','#78524d'],true],
-  [724,584,102,152,158,3,['TAILOR','#4d5768']],
-  [830,577,120,164,188,1,['BAKERY','#594954'],true,true],
-  [955,597,107,140,159,4,['BOOKS','#5d4c61'],true],
-  [1066,579,116,157,168,2,['COFFEE','#5e504d']],
-  [1188,568,118,173,191,1,['CORNER DELI','#425953'],true,true],
-  [1311,595,109,144,154,3,null,true],
-  [1425,579,123,159,167,0,['DINER','#734d4b'],true],
-  [1553,589,125,149,152,2,['LAUNDRY','#4b5569']],
-  [1684,572,119,166,177,1,null,true,true],
-];
-
-const foregroundBlocks = [
-  [-597,1229,237,191,156,3,null,true],
-  [-347,1232,166,176,149,2,null,false,true],
-  [-175,1227,143,201,146,1,null,true],
-  [-28,1225,145,189,152,4,null,true],
-  [121,1230,164,209,155,0,null,false,true],
-  [291,1226,123,183,146,3,null,true],
-  [421,1237,147,194,163,1,null,true],
-  [573,1227,142,181,142,2,null,false,true],
-  [721,1234,140,189,155,4,null,true],
-  [864,1229,146,202,151,1,null,true],
-  [1015,1240,143,180,158,3,null,false,true],
-  [1166,1224,142,191,145,0,null,true],
-  [1315,1237,150,204,161,1,null,true],
-  [1470,1232,160,197,153,2,null,false,true],
-  [1636,1228,156,183,151,3,null,true],
-];
-let randomSeed = 108;
-function random() {
-  randomSeed = (1664525 * randomSeed + 1013904223) >>> 0;
-  return randomSeed / 4294967296;
-}
+const catBench = [route.catBench.x,route.catBench.y];
 
 function shape(ctx, points, fill, stroke, width = 2) {
   ctx.beginPath();
@@ -119,224 +35,6 @@ const brickwork = [
   { wall:'#b27257', side:'#825351', trim:'#e5b284', cornice:'#604747', roof:'#706062' },
 ];
 
-function facadeWindow(ctx, x, y, w, h, style, lit, arched) {
-  const opening = arched
-    ? [[x,y+5],[x+3,y+1],[x+w*.5,y-2],[x+w-3,y+1],[x+w,y+5],[x+w,y+h],[x,y+h]]
-    : [[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
-  shape(ctx,opening,lit ? '#c78755' : '#566575',style.trim,2.4);
-  line(ctx,[[x+2,y+h*.54],[x+w-2,y+h*.54]],'#302f47',1.45);
-  line(ctx,[[x+w*.5,y+2],[x+w*.5,y+h-1]],'#302f47',1.45);
-  line(ctx,[[x+3,y+4],[x+3,y+h*.48]],lit ? '#edc486' : '#a9adb2',1.1);
-  line(ctx,[[x-2,y+h+1],[x+w+2,y+h+1]],style.trim,2.6);
-}
-
-function storefront(ctx, width, height, store) {
-  const top = height-33;
-  const color = store ? store[1] : '#725850';
-  const base = store ? '#574449' : '#ad8b71';
-  ctx.fillStyle = base;
-  ctx.fillRect(2,top,width-4,33);
-  line(ctx,[[1,top],[width-1,top]],'#ecd09e',3.3);
-  const bay = (width-12)/3;
-  for (let column=0; column<3; column++) {
-    const x=6+bay*column;
-    const door=column===1;
-    const y=top+12;
-    const bottom=height-(door?0:4);
-    if(!store && !door) {
-      facadeWindow(ctx,x+bay*.29,y+2,bay*.42,11,{trim:'#d8ba98'},false,true);
-      continue;
-    }
-    const w=bay-3;
-    shape(ctx,[[x,y],[x+w,y],[x+w,bottom],[x,bottom]],color,ink,1.3);
-    const glass = store ? (door ? '#b88463' : '#e1a56d') : '#9a715d';
-    shape(ctx,[[x+3,y+3],[x+w-3,y+3],[x+w-3,bottom-4],[x+3,bottom-4]],glass,ink,1);
-    line(ctx,[[x+w*.49,y+4],[x+w*.49,bottom-5]],color,1.8);
-    if(!door) {
-      line(ctx,[[x+4,y+11],[x+w-4,y+11]],color,1.8);
-      line(ctx,[[x+7,y+6],[x+4,y+10]],'#fbe5b6',1.4);
-    } else {
-      line(ctx,[[x+w-6,bottom-8],[x+w-6,bottom-6]],'#f3d09d',1.7);
-    }
-  }
-  if(store) {
-    ctx.fillStyle = color;
-    ctx.fillRect(5,top+2,width-10,9);
-    ctx.font = '800 7px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffdeb0';
-    ctx.fillText(store[0],width*.5,top+9,width-16);
-  }
-  line(ctx,[[2,height-1],[width-2,height-1]],ink,1.5);
-}
-
-function fireEscape(ctx, x, top, width, step, levels) {
-  const metal = '#40343e';
-  const glint = '#a06d60';
-  for(let floor=0; floor<levels; floor++) {
-    const y=top+floor*step;
-    const reversed=floor%2===1;
-    line(ctx,[[x-2,y],[x+width+4,y]],metal,3.8);
-    line(ctx,[[x,y-8],[x+width+2,y-8]],metal,1.7);
-    for(let post=0;post<=width;post+=5) line(ctx,[[x+post,y-8],[x+post,y]],metal,1.15);
-    line(ctx,[[x+4,y+2],[x+9,y+7],[x+13,y+2]],metal,1.2);
-    if(floor===levels-1) break;
-    const start=x+(reversed?width-3:4);
-    const end=x+(reversed?4:width-3);
-    line(ctx,[[start,y+1],[end,y+step-8]],metal,3.4);
-    line(ctx,[[start,y+1],[end,y+step-8]],glint,1);
-    line(ctx,[[start,y-4],[end,y+step-13]],metal,1.4);
-    for(let tread=1;tread<5;tread++) {
-      const px=start+(end-start)*tread/5, py=y+(step-8)*tread/5;
-      line(ctx,[[px-2,py],[px+3,py]],metal,1.5);
-    }
-  }
-  const ladderY=top+(levels-1)*step;
-  line(ctx,[[x+width-1,ladderY],[x+width-1,ladderY+17]],metal,1.6);
-  line(ctx,[[x+width+4,ladderY],[x+width+4,ladderY+17]],metal,1.6);
-  for(let y=ladderY+3;y<ladderY+16;y+=4) line(ctx,[[x+width-1,y],[x+width+4,y]],metal,1.2);
-}
-
-function townhouseFace(ctx, width, height, material, wall, seed, store, escape) {
-  ctx.fillStyle=wall;
-  ctx.fillRect(0,0,width,height);
-  const course=material.stone ? 11 : 5;
-  for(let y=5,row=0;y<height-32;y+=course,row++) {
-    line(ctx,[[0,y],[width,y]],material.stone?'#705d5b2b':'#f2bd922f',.75);
-    for(let x=(row%2)*7;x<width;x+=14) {
-      line(ctx,[[x,y],[x,y+course]],'#593d442b',.7);
-      if (x<width-1 && (x+row*11+seed)%13<2) {
-        ctx.fillStyle='#7749493b';
-        ctx.fillRect(x+1,y+1,Math.min(11,width-x-1),course-1);
-      }
-    }
-  }
-  const floors=Math.max(2,Math.round((height-48)/30));
-  const story=(height-44)/floors;
-  const columns=Math.max(3,Math.round(width/31));
-  const spacing=(width-12)/columns;
-  for(let floor=0;floor<floors;floor++) {
-    for(let column=0;column<columns;column++) {
-      const w=Math.min(21,spacing*.66);
-      const x=6+spacing*(column+.5)-w*.5;
-      const y=12+floor*story;
-      facadeWindow(ctx,x,y,w,Math.min(22,story-7),material,
-        (seed+column*17+floor*7)%11<2,material.stone && floor===floors-1);
-      if(!material.stone && (seed+floor*9+column*11)%23<1) {
-        const unitY=y+13;
-        shape(ctx,[[x+w-7,unitY],[x+w+2,unitY],[x+w+2,unitY+6],[x+w-7,unitY+6]],'#aaa79a',ink,1);
-        line(ctx,[[x+w-6,unitY+2],[x+w,unitY+2]],'#6b686f',.8);
-      }
-    }
-  }
-  if(material.stone) {
-    line(ctx,[[6,5],[6,height-33]],material.trim,3);
-    line(ctx,[[width-6,5],[width-6,height-33]],material.trim,3);
-    line(ctx,[[2,height-64],[width-2,height-64]],material.trim,2.4);
-  }
-  storefront(ctx,width,height,store);
-  if(escape) fireEscape(ctx,width*.31,33,width*.43,story,floors);
-  line(ctx,[[0,0],[width,0]],material.cornice,6.8);
-  line(ctx,[[0,2],[width,2]],material.trim,1.7);
-  for(let x=6;x<width-3;x+=12) line(ctx,[[x,3],[x,6]],material.cornice,2.1);
-  line(ctx,[[0,0],[0,height],[width,height],[width,0]],ink,1.8);
-}
-
-function roofFixtures(ctx, x, y, width, depth, seed, hasTank) {
-  const roofX=x+width*(.54+seed%9*.025), roofY=y+depth*(.36+seed%11*.018);
-  if (width>90 && depth>95) {
-    const skylightX=x+width*(.13+seed%7*.033);
-    shape(ctx,[[skylightX,roofY],[skylightX+33,roofY],[skylightX+37,roofY+22],[skylightX+3,roofY+22]],'#4e4656',ink,1.5);
-    shape(ctx,[[skylightX+2,roofY+2],[skylightX+30,roofY+2],[skylightX+33,roofY+17],[skylightX+5,roofY+17]],'#909295',ink,1);
-    line(ctx,[[skylightX+17,roofY+2],[skylightX+20,roofY+17]],'#e6c6a1',1.1);
-  }
-  if (hasTank) {
-    oval(ctx,roofX+16,roofY+12,26,10,'#4e3b526e');
-    line(ctx,[[roofX-8,roofY-1],[roofX-12,roofY+14]],ink,2.7);
-    line(ctx,[[roofX+7,roofY-1],[roofX+10,roofY+15]],ink,2.7);
-    line(ctx,[[roofX-9,roofY+12],[roofX+8,roofY+1]],'#8f7264',1.5);
-    shape(ctx,[[roofX-13,roofY-27],[roofX+12,roofY-27],[roofX+12,roofY-4],
-      [roofX+5,roofY],[roofX-7,roofY],[roofX-13,roofY-5]],'#a4775b',ink,1.9);
-    for(let i=-9;i<11;i+=5) line(ctx,[[roofX+i,roofY-25],[roofX+i,roofY-4]],'#805954',1.2);
-    line(ctx,[[roofX-12,roofY-13],[roofX+11,roofY-13]],'#504047',1.9);
-    shape(ctx,[[roofX-16,roofY-26],[roofX-1,roofY-37],[roofX+15,roofY-27],[roofX+10,roofY-23],[roofX-11,roofY-23]],'#bb9878',ink,1.7);
-  } else {
-    const h=10+seed%9;
-    shape(ctx,[[roofX,roofY-h],[roofX+21,roofY-h],[roofX+25,roofY-1],[roofX+19,roofY+8],[roofX+1,roofY+8]],'#ae8a74',ink,1.55);
-    line(ctx,[[roofX+2,roofY-h+3],[roofX+20,roofY-h+3]],'#dec29a',2.2);
-  }
-  if (width>100) {
-    const chimneyX=x+width*.78, chimneyY=y+depth*.78;
-    shape(ctx,[[chimneyX,chimneyY-12],[chimneyX+10,chimneyY-12],[chimneyX+10,chimneyY],[chimneyX,chimneyY]],'#986653',ink,1.4);
-    line(ctx,[[chimneyX-2,chimneyY-12],[chimneyX+12,chimneyY-12]],'#d6a17b',2.6);
-  }
-}
-
-function building(ctx, x, y, width, depth, height, style, name, escape, tank) {
-  const material=brickwork[style];
-  const tilt=.38;
-  const roofX=x-height*tilt, roofY=y-height;
-  const front=roofY+depth;
-  ctx.save();
-  ctx.transform(0,1,tilt,1,roofX+width,roofY);
-  townhouseFace(ctx,depth,height,material,material.side,x+Math.abs(y),null,false);
-  ctx.restore();
-  ctx.save();
-  ctx.transform(1,0,tilt,1,roofX,front);
-  townhouseFace(ctx,width,height,material,material.wall,Math.abs(x)+y,name,escape);
-  ctx.restore();
-
-  const roof=ctx.createLinearGradient(roofX,roofY,roofX+width,front);
-  roof.addColorStop(0,'#a38977');
-  roof.addColorStop(.6,material.roof);
-  roof.addColorStop(1,'#514651');
-  shape(ctx,[[roofX,roofY],[roofX+width,roofY],[roofX+width,front],[roofX,front]],roof,ink,2.15);
-  ctx.strokeStyle=material.cornice;
-  ctx.lineWidth=3.1;
-  ctx.strokeRect(roofX+4,roofY+4,width-8,depth-8);
-  line(ctx,[[roofX+7,front-6],[roofX+width-6,front-6]],material.trim,2);
-  line(ctx,[[roofX+7,roofY+7],[roofX+7,front-7]],'#d5ab865c',2);
-  roofFixtures(ctx,roofX,roofY,width,depth,Math.abs(x+y),tank);
-}
-
-function officeTower(ctx, x, y, width, depth, height, masonry, glass) {
-  const shift=height*.24;
-  const roofX=x-shift, roofY=y-height;
-  const front=roofY+depth;
-  shape(ctx,[[roofX+width,roofY],[roofX+width,front],[x+width,y+depth],[x+width,y]],'#716473',ink,1.8);
-  shape(ctx,[[roofX,front],[roofX+width,front],[x+width,y+depth],[x,y+depth]],masonry,ink,1.8);
-  ctx.save();
-  ctx.transform(1,0,.24,1,roofX,front);
-  for(let xx=10;xx<width-13;xx+=16) {
-    line(ctx,[[xx-2,4],[xx-2,height-5]],'#f4d0ab3e',1.6);
-    for(let yy=11;yy<height-8;yy+=19) {
-      ctx.fillStyle=(xx+yy)%5 ? glass : '#c8a188';
-      ctx.fillRect(xx,yy,8,11);
-      line(ctx,[[xx,yy+11],[xx+8,yy+11]],'#ead3ae50',.9);
-    }
-  }
-  ctx.restore();
-  shape(ctx,[[roofX,roofY],[roofX+width,roofY],[roofX+width,front],[roofX,front]],'#a19290',ink,1.9);
-  ctx.strokeStyle='#e7c7a6';
-  ctx.lineWidth=2;
-  ctx.strokeRect(roofX+6,roofY+6,width-12,depth-12);
-}
-
-function castBuildingShadows(ctx, blocks) {
-  ctx.beginPath();
-  for(const [x,y,w,d,h] of blocks) {
-    const dx=h*1.52, dy=h*.71;
-    ctx.moveTo(x,y+d);
-    ctx.lineTo(x+w,y);
-    ctx.lineTo(x+w+dx,y+dy);
-    ctx.lineTo(x+w+dx,y+d+dy);
-    ctx.lineTo(x+dx,y+d+dy);
-    ctx.closePath();
-  }
-  ctx.fillStyle='#47365063';
-  ctx.fill();
-}
-
 function tree(ctx, x, y, size, variant, inPlanter = false) {
   if (!inPlanter) {
     oval(ctx,x+size*.97,y+size*.66,size*1.55,size*.42,'#49385256');
@@ -368,50 +66,7 @@ function bench(ctx, x, y) {
   line(ctx,[[x+29,y+4],[x+29,y+9]],ink,2);
 }
 
-function layStone(ctx, path, bounds, tileWidth, tileHeight, colors) {
-  ctx.save();
-  shape(ctx,path);
-  ctx.clip();
-  const {left,top,right,bottom} = bounds;
-  ctx.fillStyle = '#908d88';
-  ctx.fillRect(left,top,right-left,bottom-top);
-  for (let y=top,row=0; y<bottom; y+=tileHeight,row++) {
-    for (let x=left-(row%2)*tileWidth*.5; x<right; x+=tileWidth) {
-      const color = colors[Math.floor(random()*colors.length)];
-      const w = tileWidth-1.6, h = tileHeight-1.5;
-      shape(ctx,[[x+2,y+1],[x+w-1,y],[x+w,y+2],[x+w,y+h-1],
-        [x+w-2,y+h],[x+1,y+h],[x,y+h-2],[x,y+3]],color);
-      line(ctx,[[x+2,y+1.5],[x+w-2,y+1.5]],'#eee4d440',1);
-      const n = random();
-      if (n>.37) {
-        const px=x+5+n*(w-14), py=y+6+n*(h-9);
-        line(ctx,[[px,py],[px+2+n*5,py-.4]],'#55505a25',1.2);
-      }
-    }
-  }
-  ctx.restore();
-}
-
-function sunsetOnStone(ctx, path) {
-  const light = ctx.createLinearGradient(-395,646,528,108);
-  light.addColorStop(0,'#70506c40');
-  light.addColorStop(.29,'#bf795742');
-  light.addColorStop(.64,'#ffb35a67');
-  light.addColorStop(.81,'#efa65148');
-  light.addColorStop(1,'#c7895b36');
-  shape(ctx,path,light);
-}
-
-function courseMarkers(ctx) {
-  const {west,east,south,turn,finish} = route;
-  line(ctx,[[west+9,84],[east-9,84]],'#e3d3b9',3);
-  for (let y=turn+8,i=0; y<south-6; y+=16,i++) {
-    shape(ctx,[[finish,y],[finish+16,y],[finish+16,y+14],[finish,y+14]],
-      i%2 ? '#7a7777' : '#e5d7bd');
-  }
-}
-
-function paintPlanter(ctx, {x,y,rx,ry,size,variant}) {
+function paintPlanter(ctx, {x,y,rx,ry,size,variant,fountain}) {
   oval(ctx,x+size*.96,y+size*.48,rx+size*.66,ry*.77,'#4938525c');
   oval(ctx,x,y,rx,ry,'#80766b','#655e5a');
   oval(ctx,x,y-5,rx,ry-2,'#d7c9ae','#746a61');
@@ -428,11 +83,19 @@ function paintPlanter(ctx, {x,y,rx,ry,size,variant}) {
     oval(ctx,px+2,py-2.7,2.2,2,bloom);
     oval(ctx,px+4,py+.5,1.7,1.5,'#e1cf9f');
   }
+  if (fountain) {
+    oval(ctx,x,y-5,44,32,'#d7c9ae','#8c8278');
+    oval(ctx,x,y-7,37,26,'#7aa7ab','#eee3c7');
+    line(ctx,[[x-16,y-7],[x+5,y-12],[x+19,y-9]],'#d4eeea',2.2);
+    oval(ctx,x,y-8,8,5,'#c7ddd5');
+    line(ctx,[[x,y-8],[x-3,y-18],[x,y-28],[x+3,y-18]],'#edfaf1',2);
+  }
+
 }
 
 export function drawPlanterTrees(ctx, rider, foreground) {
   for (const planter of route.planters) {
-    if ((planter.y > rider.y) !== foreground) continue;
+    if (planter.fountain || (planter.y > rider.y) !== foreground) continue;
     const crossingCanopy = foreground && Math.abs(planter.x-rider.x) < planter.size+10 &&
       planter.y-rider.y < planter.size*1.9;
     ctx.save();
@@ -451,71 +114,222 @@ function lampPaving(ctx, {x,y}) {
   }
 }
 
-export function paintCity() {
-  const layer = document.createElement('canvas');
-  layer.width = world.width;
-  layer.height = world.height;
-  const ctx = layer.getContext('2d');
-  ctx.translate(-world.x,-world.y);
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  ctx.fillStyle = '#ad7b66';
-  ctx.fillRect(world.x,world.y,world.width,world.height);
-  ctx.fillStyle = sidewalk;
-  ctx.fillRect(-265,-375,570,1535);
-  ctx.fillRect(-265,729,2010,431);
-  for (let y = -372; y < 1164; y += 18) {
-    line(ctx,[[-265,y],[1745,y]],'#a9797026',1);
+const tileSize = 512;
+const tileBleed = 3;
+const cacheLimit = 32;
+const tiles = new Map();
+function paintBuilding({width:w,depth:d,height:h,variant}) {
+  const offset = Math.ceil(h*.38)+3;
+  const canvas = document.createElement('canvas');
+  canvas.width = w+offset+4;
+  canvas.height = d+h+19;
+  const ctx = canvas.getContext('2d');
+  ctx.translate(offset,h+15);
+  const c = brickwork[variant%brickwork.length];
+  const a = -h*.38, b = -h;
+  shape(ctx,[[w,0],[w,d],[w+a,d+b],[w+a,b]],c.side,ink,1.5);
+  shape(ctx,[[0,d],[w,d],[w+a,d+b],[a,d+b]],c.wall,ink,1.5);
+  for (let floor=16; floor<h-8; floor+=20) {
+    for (let x=15; x<w-10; x+=19) {
+      ctx.fillStyle = c.trim;
+      ctx.fillRect(x-floor*.38,d-floor-2,10,12);
+      ctx.fillStyle = (x+floor+variant)%4 ? '#575469' : '#ecd2a2';
+      ctx.fillRect(x-floor*.38+2,d-floor,6,8);
+    }
   }
-  for (let x = -263; x < 1745; x += 24) {
-    line(ctx,[[x,-375],[x,1162]],'#a9797021',1);
-  }
-  const { west, east, north, south, turn, end } = route;
-  const pavement = [[west,north],[east,north],[east,turn],[end,turn],[end,south],[west,south]];
-  shape(ctx,pavement,'#a6a19a','#817970',2);
-  layStone(ctx,pavement,{left:west,top:north,right:end,bottom:south},35,18,paving);
-  const square = [[west+8,740],[east-8,740],[east-8,turn+8],[333,turn+8],
-    [333,south-8],[west+8,south-8]];
-  layStone(ctx,square,{left:west+8,top:740,right:333,bottom:south-8},26,24,plazaPaving);
-  sunsetOnStone(ctx,pavement);
-  line(ctx,[...square,square[0]],'#d6bc9d',2);
-  line(ctx,[[west+5,north],[west+5,south-5],[end,south-5]],'#d2c5b1',4);
-  line(ctx,[[east-5,north],[east-5,turn+5],[end,turn+5]],'#d2c5b1',4);
-  for (let i=0; i<2700; i++) {
-    const x=world.x+random()*world.width;
-    const y=world.y+random()*world.height;
-    const onStone=x>west && y>north && y<south && (x<east || (x<end && y>turn));
-    ctx.fillStyle=onStone ? '#f5ecdf36' : '#725b702d';
-    ctx.fillRect(x,y,1+random()*2,1+random()*1.5);
-  }
-  courseMarkers(ctx);
-  lampPaving(ctx,route.lamp);
-
-  castBuildingShadows(ctx,[...distantBlocks,...streetBlocks,...foregroundBlocks]);
-  for (const block of distantBlocks) officeTower(ctx,...block);
-  for (const block of streetBlocks) building(ctx,...block);
-
-  for (const [x,y,s,v] of [
-    [-228,-17,27,1],[-231,206,23,0],[-228,478,31,1],[-235,739,28,0],
-    [228,102,30,0],[230,261,27,1],[231,529,27,1],
-    [375,771,28,1],[580,763,30,0],[750,773,24,1],[1024,776,30,0],
-    [1293,772,28,1],[1575,771,27,0],[-135,1105,36,0],[123,1109,32,1],
-    [413,1110,35,0],[745,1114,30,1],[1178,1104,33,1],[1580,1110,33,0],
-  ]) tree(ctx,x,y,s,v);
-
-  for (const [x,y] of [[-257,315],[-252,880],[206,677],catBench,[856,783],[1214,785],[216,1102],[965,1094]]) bench(ctx,x,y);
-
-  for (const [x,y] of streetlamps) drawLamp(ctx,{x,y},false,false,0);
-  streetSign(ctx,207,786);
-  streetSign(ctx,1440,789);
-
-  for (const block of foregroundBlocks) building(ctx,...block);
-  for (const planter of route.planters) paintPlanter(ctx,planter);
-  return layer;
+  const ridge = b-12;
+  const roof = ['#566f73','#965e54','#4e6370','#ad6f56','#78616a'][variant%5];
+  shape(ctx,[[a,b],[w+a,b],[w+a,d+b],[a,d+b]],roof,ink,1.5);
+  shape(ctx,[[a,d/2+ridge],[w+a,d/2+ridge],[w+a,d+b],[a,d+b]],roof,ink,1.5);
+  line(ctx,[[a+2,d+b-2],[w+a-2,d+b-2]],c.trim,1.6);
+  line(ctx,[[a+2,d/2+ridge],[w+a-2,d/2+ridge]],'#f7dabb68',1.7);
+  return {canvas,offset};
 }
 
-export function drawCity(ctx, layer) {
-  ctx.drawImage(layer,world.x,world.y);
+function paintGate(ctx,gate,checker) {
+  const {x,y,dx,dy,halfWidth} = gate;
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(Math.atan2(dy,dx));
+  const size = checker ? 13 : 4;
+  const count = checker ? Math.ceil(halfWidth*2/size) : 1;
+  const spacing = halfWidth*2/count;
+  for (let i=0;i<count;i++) {
+    for (let column=0;column<(checker ? 2 : 1);column++) {
+      ctx.fillStyle = (i+column)%2 ? '#69636d' : '#f5e5c4';
+      ctx.fillRect(size*column-size/2,i*spacing-halfWidth,size,spacing);
+    }
+  }
+  ctx.restore();
+}
+
+function paintArrows(ctx) {
+  for (const {x,y,heading,branch} of route.arrows) {
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(heading);
+    const color = branch==='coast' ? '#d2e0ae' : branch==='shortcut' ? '#ffc490' : '#f6e5c7';
+    for (const offset of [-9,9]) line(ctx,[[offset-8,-11],[offset+2,0],[offset-8,11]],color,3.8);
+    ctx.restore();
+  }
+}
+
+function paintLandscape(ctx,x,y,width,height) {
+  ctx.fillStyle = '#d7bc9d';
+  ctx.fillRect(x,y,width,height);
+  if (y<route.parkEnd) {
+    ctx.fillStyle = '#afb28c';
+    ctx.fillRect(x,y,width,Math.min(height,route.parkEnd-y));
+  }
+  const bank = route.shore;
+  const bottom = Math.max(y+height,bank.at(-1).y+1);
+  const right = Math.max(x+width,bank[0].x+8);
+  const coast = bank.map(p => [p.x,p.y]);
+  coast.push([bank.at(-1).x,bottom],[right,bottom],[right,bank[0].y]);
+  shape(ctx,coast,'#79a8ae');
+  for (const [offset,color,thickness] of [[-25,'#f1dab0',50],[10,'#e4e6cc',4],[24,'#c8dcd4',3],[50,'#c4dddd78',2]]) {
+    line(ctx,[...bank.map(p => [p.x+offset,p.y]),[bank.at(-1).x+offset,bottom]],color,thickness);
+  }
+  for (let row=Math.ceil(y/31)*31;row<y+height;row+=31) {
+    const water = shoreX(row);
+    for (let column=Math.ceil(x/39)*39;column<x+width;column+=39) {
+      const px=column+((row^column)&7);
+      if (px>water+74) line(ctx,[[px,row],[px+11+(row&7),row]],'#d5e9dd50',1.6);
+      else if (row<route.parkEnd) line(ctx,[[px,row],[px+4,row-2]],'#d8caa268',1.5);
+    }
+  }
+}
+
+function paintTile(x,y) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = tileSize+tileBleed*2;
+  const ctx = canvas.getContext('2d');
+  ctx.translate(tileBleed-x,tileBleed-y);
+  paintLandscape(ctx,x-tileBleed,y-tileBleed,canvas.width,canvas.height);
+  ctx.lineJoin = ctx.lineCap = 'round';
+  for (const sidewalk of [true,false]) {
+    ctx.strokeStyle = sidewalk ? '#e5ccac' : '#999097';
+    for (const street of route.roads) {
+      ctx.lineWidth = street.width+(sidewalk ? street.sidewalk*2 : 0);
+      traceStreet(ctx,street);
+      ctx.stroke();
+    }
+  }
+  for (const square of route.squares) {
+    traceEllipse(ctx,square);
+    ctx.fillStyle = '#cfc0ad';
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    for (let row=square.y-square.ry; row<square.y+square.ry; row+=23) {
+      line(ctx,[[square.x-square.rx,row],[square.x+square.rx,row]],'#a997882e',1);
+      const shift = Math.round(row/23)%2 ? 18 : 0;
+      for (let column=square.x-square.rx+shift;column<square.x+square.rx;column+=36) {
+        line(ctx,[[column,row],[column,row+23]],'#a997882e',1);
+      }
+    }
+    ctx.restore();
+  }
+  paintArrows(ctx);
+  paintGate(ctx,route.startLine,false);
+  paintGate(ctx,route.finish,true);
+
+  ctx.fillStyle = '#69698740';
+  for (const b of route.buildings) {
+    if (b.x+255<x || b.x>x+tileSize+65 || b.y+230<y || b.y>y+tileSize+120) continue;
+    const {x:sx,y:sy,width:w,depth:d,height:h} = b;
+    shape(ctx,[[sx,sy+d],[sx+w,sy],[sx+w+h*1.1,sy+d+h*.65],
+      [sx+h*1.1,sy+d+h*.65]],'#62587645');
+  }
+  for (const planter of route.planters) paintPlanter(ctx,planter);
+  for (const lamp of route.lamps) lampPaving(ctx,lamp);
+  for (const p of route.props) tree(ctx,p.x,p.y,p.size,p.variant);
+  bench(ctx,...catBench);
+  for (const p of route.signs) streetSign(ctx,p.x,p.y);
+  return canvas;
+}
+
+export function paintCity() {
+  return route.buildings.map(building => ({...building,...paintBuilding(building)}))
+    .sort((a,b) => a.y+a.depth-b.y-b.depth);
+}
+
+export function drawCity(ctx,buildings,view,rider) {
+  for (let row=Math.floor(view.top/tileSize); row<=Math.floor(view.bottom/tileSize); row++) {
+    for (let column=Math.floor(view.left/tileSize); column<=Math.floor(view.right/tileSize); column++) {
+      const key = row+':'+column;
+      const x = column*tileSize, y = row*tileSize;
+      const tile = tiles.get(key) ?? paintTile(x,y);
+      tiles.delete(key);
+      tiles.set(key,tile);
+      if (tiles.size>cacheLimit) tiles.delete(tiles.keys().next().value);
+      ctx.drawImage(tile,x-tileBleed,y-tileBleed);
+    }
+  }
+  for (const b of buildings) {
+    const x = b.x-b.offset, y = b.y-b.height-15;
+    if (x>view.right || x+b.canvas.width<view.left || y>view.bottom || y+b.canvas.height<view.top) continue;
+    const occludes = rider.x>x-22 && rider.x<x+b.canvas.width+22 &&
+      rider.y>y-8 && rider.y<b.y+b.depth+45;
+    ctx.globalAlpha = occludes ? .62 : 1;
+    ctx.drawImage(b.canvas,x,y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+let collisionLayer;
+
+export function drawDebug(ctx,view,rider,camera,progress) {
+  // Sample the same center-occupancy function as physics. Cache the overlay in world space.
+  if (!collisionLayer) {
+    const {left,top,right,bottom} = route.bounds;
+    const step = 5;
+    collisionLayer = document.createElement('canvas');
+    collisionLayer.width = Math.ceil((right-left)/step);
+    collisionLayer.height = Math.ceil((bottom-top)/step);
+    const layer = collisionLayer.getContext('2d');
+    layer.fillStyle = '#70ffd3';
+    for (let y=0;y<collisionLayer.height;y++) {
+      for (let x=0;x<collisionLayer.width;x++) {
+        const px=left+x*step, py=top+y*step;
+        if (canOccupy(px,py) && (!canOccupy(px+step,py) || !canOccupy(px-step,py) ||
+          !canOccupy(px,py+step) || !canOccupy(px,py-step))) layer.fillRect(x,y,1,1);
+      }
+    }
+  }
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = .8;
+  ctx.drawImage(collisionLayer,route.bounds.left,route.bounds.top,
+    collisionLayer.width*5,collisionLayer.height*5);
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 2;
+  for (const b of route.buildings) {
+    if (b.x>view.right || b.x+b.width<view.left || b.y>view.bottom || b.y+b.depth<view.top) continue;
+    ctx.strokeStyle = '#ff827a';
+    ctx.strokeRect(b.x,b.y,b.width,b.depth);
+  }
+  for (const lamp of route.lamps) {
+    const active = rider.attached?.lamp===lamp;
+    oval(ctx,lamp.x,lamp.y,lamp.reach,lamp.reach,null,active ? '#fff7b2' : '#ffd074');
+    oval(ctx,lamp.x,lamp.y,lamp.minRadius,lamp.minRadius,null,'#ffb96a');
+    if (active) line(ctx,[[lamp.x,lamp.y],[rider.x,rider.y]],'#fff7b2',3);
+  }
+  const next = progress.common<route.common.length ? [route.common[progress.common]] :
+    route.branches.map((branch,i) => branch.gates[progress.branches[i]]);
+  const gates = [...route.common,...route.branches.flatMap(branch => branch.gates),route.finish];
+  for (const g of gates) {
+    ctx.strokeStyle = g===route.finish ? '#fff0a5' : next.includes(g) ? '#92daff' : '#84a1ce';
+    ctx.save();
+    ctx.translate(g.x,g.y);
+    ctx.rotate(Math.atan2(g.dy,g.dx));
+    ctx.strokeRect(-5,-g.halfWidth,10,g.halfWidth*2);
+    ctx.restore();
+  }
+  line(ctx,[[rider.x,rider.y],[rider.x+rider.vx,rider.y+rider.vy]],'#ff716a',3);
+  line(ctx,[[camera.x-13,camera.y],[camera.x+13,camera.y]],'#eef4ff',2);
+  line(ctx,[[camera.x,camera.y-13],[camera.x,camera.y+13]],'#eef4ff',2);
+  ctx.restore();
 }
 
 export function drawBenchCat(ctx, rider, time) {
@@ -681,8 +495,8 @@ function drawSkaterHead(ctx, x, y, facing) {
   ctx.restore();
 }
 
-function positionSkaterFoot(ctx, {side,step,fx,fy}, boardAngle, skew) {
-  ctx.translate(fx,fy-3*step);
+function positionSkaterFoot(ctx, {side,step,fx,fy,lift}, boardAngle, skew) {
+  ctx.translate(fx-skew*lift,fy-3*step-lift);
   ctx.transform(1,0,skew*(1-step),1,0,0);
   const footAngle = boardAngle+Math.PI;
   const toStanding = -.18*side-footAngle;
@@ -699,7 +513,7 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
   const {heading, lean, reach, reachSide, gripX, gripY} = pose;
   const time = finishPose ? animation-finishPose.started : 0;
   const coast = finishPose ? 22*(1-(1-Math.min(1,time/.36))**2) : 0;
-  const x = p.x+coast, y = p.y;
+  const x = p.x+coast*route.finish.dx, y = p.y+coast*route.finish.dy;
   const standing = poseEase(time/.48);
   const pickup = poseEase((time-.28)/.57);
   const cheer = finishPose?.record ? poseEase((time-.73)/.34) : 0;
@@ -744,11 +558,25 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
 
   const stance = [-1,1].map(side => {
     const step = poseEase((time-(side>0 ? .08 : 0))/.36);
-    const groundY = dy*13*side;
-    const groundX = dx*13*side;
+    let along = 13*side, screenOffsetX = 0, lift = 0;
+    if (side<0 && !finishPose && p.pushTime!==null) {
+      const t = p.pushTime;
+      const plant = poseEase(t/PUSH.contact);
+      const stroke = poseEase((t-PUSH.contact)/(PUSH.release-PUSH.contact));
+      const recover = poseEase((t-PUSH.release)/(PUSH.duration-PUSH.release));
+      const strideScale = 2/3;
+      const backStroke = 36*strideScale;
+      const forwardReach = backStroke*.75;
+      along += (forwardReach*plant-backStroke*stroke)*(1-recover);
+      screenOffsetX = -28*strideScale*plant*(1-recover);
+      lift = strideScale*(5*Math.sin(Math.PI*Math.min(1,t/PUSH.contact)) +
+        7*Math.sin(Math.PI*Math.max(0,(t-PUSH.release)/(PUSH.duration-PUSH.release))));
+    }
+    const groundY = dy*along;
+    const groundX = dx*along;
     const fy = mixPose(groundY,side*1.8,step);
-    const fx = mixPose(groundX+skew*groundY,side*8.6,step);
-    return {side,step,fx,fy};
+    const fx = mixPose(groundX+skew*groundY+screenOffsetX,side*8.6,step);
+    return {side,step,fx,fy,lift};
   }).sort((a,b)=>a.fy-b.fy);
   for (const foot of stance) {
     ctx.save();
@@ -760,12 +588,12 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
   }
 
   for (const foot of stance) {
-    const {side,step,fx,fy} = foot;
+    const {side,step,fx,fy,lift} = foot;
     const hip = [hipX+side*mixPose(6,4.6,step),hipY-mixPose(5,2,step)];
-    const ankle = [fx,fy+.4];
+    const ankle = [fx-skew*lift,fy+.4-lift];
     const denim = side>0 ? '#344864' : '#283a55';
-    const knee = [(hipX+fx)*.5+(side*5-dy*5-skew*2)*(1-step)+side*.6*step,
-      (hipY+fy)*.5-2];
+    const knee = [(hipX+ankle[0])*.5+(side*5-dy*5-skew*2)*(1-step)+side*.6*step,
+      (hipY+ankle[1])*.5-2];
     ctx.save();
     positionSkaterFoot(ctx,foot,boardAngle,skew);
     shape(ctx,drapedHem,denim,ink,1.35);
@@ -773,7 +601,7 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
 
     limb(ctx,hip,knee,ankle,[7.35,7.05,6.65],denim);
     line(ctx,[[hip[0]+side*2,hip[1]+6],[knee[0]+side*2,knee[1]+1],
-      [fx+side*2,fy-5]],'#607691',.9);
+      [ankle[0]+side*2,ankle[1]-5.4]],'#607691',.9);
 
     ctx.save();
     positionSkaterFoot(ctx,foot,boardAngle,skew);
