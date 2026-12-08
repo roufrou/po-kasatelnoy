@@ -623,12 +623,12 @@ function mixPose(a, b, amount) {
 function drawArm(ctx, shoulder, target, side, color) {
   const dx = target[0]-shoulder[0], dy = target[1]-shoulder[1];
   const distance = Math.hypot(dx,dy) || 1;
-  const length = Math.min(distance,28);
+  const length = Math.min(distance,27);
   const ux = dx/distance, uy = dy/distance;
   const wrist = [shoulder[0]+ux*length,shoulder[1]+uy*length];
-  const bend = Math.sqrt(Math.max(0,14.4**2-(length/2)**2))*side;
+  const bend = Math.sqrt(Math.max(0,13.8**2-(length/2)**2))*side;
   const elbow = [shoulder[0]+ux*length/2+uy*bend,shoulder[1]+uy*length/2-ux*bend];
-  limb(ctx,shoulder,elbow,wrist,[4.6,3.8,2.65],color);
+  limb(ctx,shoulder,elbow,wrist,[5.8,5.25,4.05],color);
   line(ctx,[[wrist[0]+(elbow[0]-wrist[0])*.13,wrist[1]+(elbow[1]-wrist[1])*.13],wrist],'#25334f',2.2);
   oval(ctx,wrist[0],wrist[1]+.5,2.9,2.5,'#db9d7e',ink);
 }
@@ -685,20 +685,20 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew) {
   const dx = Math.cos(heading), dy = Math.sin(heading);
   const boardAngle = heading-Math.PI/2;
   const hipX = (lean+reach*gripX*.11)*(1-standing);
-  const hipY = -25+5*crouch*(1-standing)-standing*4+bend*.55;
+  const hipY = -20+4*crouch*(1-standing)-standing*3+bend*.55;
   let chestX = hipX+dx*3*(1-standing)+reach*gripX*.29;
-  let chestY = hipY-21+crouch*(1-standing)*2+bend*.25;
+  let chestY = hipY-18+crouch*(1-standing)*2+bend*.25;
   const nearPoleY = clampPose(chestY+4,gripY-62,gripY-15);
   chestY += clampPose(nearPoleY-chestY,-19,8)*reach*.8;
   const grip = [gripX+skew*nearPoleY,nearPoleY];
-  const gripDx = grip[0]-(chestX+reachSide*9);
+  const gripDx = grip[0]-(chestX+reachSide*7);
   const gripDy = grip[1]-(chestY+4-reachSide*dy*1.6);
   const extension = Math.hypot(gripDx,gripDy) || 1;
   const shoulderShift = clampPose(extension-26,0,10)*reach;
   chestX += gripDx/extension*shoulderShift;
   chestY += gripDy/extension*shoulderShift;
-  const left = [chestX-9,chestY+4+dy*1.6];
-  const right = [chestX+9,chestY+4-dy*1.6];
+  const left = [chestX-7,chestY+4+dy*1.6];
+  const right = [chestX+7,chestY+4-dy*1.6];
   const restLeft = [left[0]-5-lean*.2,left[1]+21+crouch*2];
   const restRight = [right[0]+5-lean*.2,right[1]+21+crouch*2];
   const leftHand = reachSide < 0 ? [mixPose(restLeft[0],grip[0],reach),mixPose(restLeft[1],grip[1],reach)] : restLeft;
@@ -715,8 +715,8 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew) {
 
   const stance = [-1,1].map(side => {
     const step = poseEase((time-(side>0 ? .08 : 0))/.36);
-    const groundY = (dy*13+dx*4.4)*side;
-    const groundX = (dx*13-dy*4.4)*side;
+    const groundY = (dy*14-dx*3.4)*side;
+    const groundX = (dx*14+dy*3.4)*side;
     const fy = mixPose(groundY,side*1.8,step);
     const fx = mixPose(groundX+skew*groundY,side*8.6,step);
     return {side,step,fx,fy};
@@ -724,15 +724,16 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew) {
   for (const {side,step,fx,fy} of stance) {
     const hip = [hipX+side*4.6,hipY-2];
     const ankle = [fx,fy-3.5];
-    const knee = [(hip[0]+fx)*.5-dy*(3+crouch*3)*(1-step)+side*2,
+    const knee = [(hip[0]+fx)*.5-dy*1.2*(1-step)+side*.6,
       (hip[1]+fy)*.5-(2.5+crouch*3)*(1-step)];
-    limb(ctx,hip,knee,ankle,[6.7,6.1,4.7],side>0?'#344864':'#283a55');
+    limb(ctx,hip,knee,ankle,[7.35,7.05,6.15],side>0?'#344864':'#283a55');
     line(ctx,[[hip[0]+side*2,hip[1]+6],[knee[0]+side*2,knee[1]+1],[fx+side*2,fy-6]],'#607691',.9);
-    line(ctx,[[fx-3,fy-5],[fx+3,fy-5.7]],'#78869a',.9);
+    line(ctx,[[fx-4.5,fy-4.7],[fx+4.5,fy-5.4]],'#78869a',1);
     ctx.save();
     ctx.translate(fx,fy-2.6);
-    const footTurn = Math.atan2(dy,dx)+(side>0 ? .37 : -.2);
-    ctx.rotate(mixPose(Math.atan2(Math.sin(footTurn),Math.cos(footTurn)),side*.12,step));
+    const footTurn = Math.atan2(-dx,dy-skew*dx);
+    const toStanding = side*.12-footTurn;
+    ctx.rotate(footTurn+Math.atan2(Math.sin(toStanding),Math.cos(toStanding))*step);
     shape(ctx,[[-7,-.5],[-5,-3],[1,-3.3],[6,-2],[9,0],[8,3],[-6,3.4],[-8,2]],'#eee4d6',ink,1.25);
     line(ctx,[[-6,1.8],[5,1.8],[7,1]],'#9c5962',1.1);
     line(ctx,[[0,-2],[1,0],[3,-1],[4,.3]],'#fffbec',.85);
@@ -740,12 +741,12 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew) {
   }
 
   ctx.beginPath();
-  ctx.moveTo(left[0]-2,left[1]);
-  ctx.quadraticCurveTo(chestX,chestY-3,right[0]+2,right[1]-1);
-  ctx.lineTo(right[0]+1,right[1]+7);
+  ctx.moveTo(left[0]-4,left[1]);
+  ctx.quadraticCurveTo(chestX,chestY-3,right[0]+4,right[1]-1);
+  ctx.lineTo(right[0]+2,right[1]+7);
   ctx.quadraticCurveTo(hipX+7,hipY-7,hipX+8.7,hipY+1);
   ctx.quadraticCurveTo(hipX,hipY+3,hipX-8.7,hipY+1);
-  ctx.quadraticCurveTo(hipX-8,hipY-7,left[0]-1,left[1]+7);
+  ctx.quadraticCurveTo(hipX-8,hipY-7,left[0]-2,left[1]+7);
   ctx.closePath();
   ctx.fillStyle = '#a9adb5';
   ctx.fill();
@@ -757,7 +758,7 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew) {
   line(ctx,[[hipX-6,hipY+.7],[hipX+7,hipY+.3]],'#747b8a',1);
 
   if (finishPose) {
-    const carryX = pickup*8, carryY = pickup*-27;
+    const carryX = pickup*8, carryY = pickup*-23;
     const turn = -1.98-boardAngle;
     if (pickup >= .24) {
       drawSkateboard(ctx,carryX,carryY,boardAngle+Math.atan2(Math.sin(turn),Math.cos(turn))*pickup);
@@ -765,7 +766,7 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew) {
     const lift = poseEase((time-.1)/.31);
     drawArm(ctx,right,[mixPose(restRight[0],carryX-9*pickup,lift),
       mixPose(restRight[1],carryY+3*pickup,lift)],1,'#364c6e');
-    drawArm(ctx,left,[restLeft[0]-7*cheer,restLeft[1]-45*cheer],-1,'#3c5375');
+    drawArm(ctx,left,[restLeft[0]-7*cheer,restLeft[1]-40*cheer],-1,'#3c5375');
   } else {
     drawArm(ctx,right,rightHand,1,'#364c6e');
   }
