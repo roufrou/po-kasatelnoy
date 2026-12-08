@@ -751,9 +751,14 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
     const toStanding = -.18*side-footAngle;
     ctx.rotate(footAngle+Math.atan2(Math.sin(toStanding),Math.cos(toStanding))*step);
     ctx.scale(mixPose(.82,1,step),1);
-    shape(ctx,[[-7,-.5],[-5,-3],[1,-3.3],[6,-2],[9,0],[8,3],[-6,3.4],[-8,2]],'#eee4d6',ink,1.25);
-    line(ctx,[[-6,1.8],[5,1.8],[7,1]],'#9c5962',1.1);
-    line(ctx,[[0,-2],[1,0],[3,-1],[4,.3]],'#fffbec',.85);
+    shape(ctx,[[-7.5,-2],[-5.6,-3.4],[.6,-3],[5.4,-3.9],[8.2,-2.5],
+      [8.6,-.6],[8.2,2.5],[5.4,3.9],[.6,3],[-5.6,3.4],[-7.5,2]],
+      '#eee4d6',ink,1.25);
+    oval(ctx,-4.5,0,2.1,2.15,'#566078');
+    line(ctx,[[5.2,-3.2],[5.8,0],[5.2,3.2]],'#ae7775',.85);
+    for (const lace of [-.7,1.1,2.9]) {
+      line(ctx,[[lace-.45,-1.7],[lace+.45,1.7]],'#a48079',.75);
+    }
     ctx.restore();
   }
 
