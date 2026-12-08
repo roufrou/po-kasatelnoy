@@ -28,6 +28,7 @@ const skew = .235, depth = .84;
 const recordKey = 'tangent.best.v5';
 let size, baseZoom, pixelRatio;
 let player = makeRider();
+const riderPose = {heading:player.heading,lean:0,crouch:.4,reach:0,reachSide:1,gripX:0,gripY:0};
 let finishPose = null;
 let state = 'ready';
 let pointer = null, mouseHeld = false, spaceHeld = false;
@@ -116,6 +117,7 @@ function reset() {
   if (touchOnly.matches) return;
   initializeSound();
   player = makeRider();
+  Object.assign(riderPose,{heading:player.heading,lean:0,crouch:.4,reach:0,reachSide:1,gripX:0,gripY:0});
   finishPose = null;
   state = 'run';
   Object.assign(camera,openingCamera);
@@ -297,7 +299,22 @@ function update(dt) {
   const cleanRelease = canReleaseToAlley(player);
   const event = skate(player,cursorWorld(),mouseHeld || spaceHeld,dt);
   if (event) sound(event === 'release' && cleanRelease ? 'cleanRelease' : event);
-  if (event === 'grab') heldHelp = true;
+  if (event === 'grab') {
+    heldHelp = true;
+    riderPose.reachSide = route.lamp.x-player.x+skew*(route.lamp.y-player.y) < 0 ? -1 : 1;
+  }
+  const smoothing = 1-Math.exp(-13*dt);
+  const angle = player.heading-riderPose.heading;
+  riderPose.heading += Math.atan2(Math.sin(angle),Math.cos(angle))*smoothing;
+  riderPose.lean += (player.slip*8-riderPose.lean)*smoothing;
+  const crouch = Math.min(1,.27+Math.abs(player.slip)*.78+(player.attached ? .37 : 0));
+  riderPose.crouch += (crouch-riderPose.crouch)*smoothing;
+  riderPose.reach += ((player.attached ? 1 : 0)-riderPose.reach)*smoothing;
+  if (!player.attached && riderPose.reach < .002) riderPose.reach = 0;
+  if (player.attached) {
+    riderPose.gripX = route.lamp.x-2-player.x;
+    riderPose.gripY = route.lamp.y-player.y;
+  }
   elapsed += dt;
   const skatingHard = Math.abs(player.slip)>.43 || event === 'bump';
   markTimer += dt;
@@ -371,7 +388,7 @@ function draw(releaseReady) {
   drawTrail();
   drawLamp(ctx,route.lamp,canGrab(player),player.attached,animation,releaseReady);
   drawPlanterTrees(ctx,player,false);
-  drawRider(ctx,player,state === 'run',animation,finishPose);
+  drawRider(ctx,player,riderPose,animation,finishPose,skew);
   drawPlanterTrees(ctx,player,true);
   drawMap();
 }

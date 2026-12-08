@@ -567,12 +567,29 @@ export function drawLamp(ctx, lamp, lit, attached, time, releaseReady = false) {
   line(ctx,[[x+10,y-92],[x+8,y-77]],'#97776a',1.3);
 }
 
-function sleeve(ctx, shoulderX, shoulderY, elbowX, elbowY, handX, handY, color) {
-  const points = [[shoulderX,shoulderY],[elbowX,elbowY],[handX,handY]];
-  ctx.lineCap = 'round';
-  line(ctx,points,ink,11);
-  line(ctx,points,color,7.5);
-  oval(ctx,handX,handY,4.2,3.8,'#eab489',ink);
+function limb(ctx, start, joint, end, widths, color) {
+  function offset(point, from, to, width) {
+    const dx = to[0]-from[0], dy = to[1]-from[1];
+    const length = Math.hypot(dx,dy) || 1;
+    return [point[0]-dy/length*width,point[1]+dx/length*width];
+  }
+  const a = offset(start,start,joint,widths[0]);
+  const b = offset(joint,start,end,widths[1]);
+  const c = offset(end,joint,end,widths[2]);
+  const d = offset(end,joint,end,-widths[2]);
+  const e = offset(joint,start,end,-widths[1]);
+  const f = offset(start,start,joint,-widths[0]);
+  ctx.beginPath();
+  ctx.moveTo(...a);
+  ctx.quadraticCurveTo(...b,...c);
+  ctx.lineTo(...d);
+  ctx.quadraticCurveTo(...e,...f);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 1.65;
+  ctx.stroke();
 }
 
 function poseEase(progress) {
@@ -595,82 +612,163 @@ function drawSkateboard(ctx, x, y, angle) {
   ctx.restore();
 }
 
-export function drawRider(ctx, p, active, animation, finishPose) {
-  const { heading } = p;
+function clampPose(value, low, high) {
+  return Math.max(low,Math.min(high,value));
+}
+
+function mixPose(a, b, amount) {
+  return a+(b-a)*amount;
+}
+
+function drawArm(ctx, shoulder, target, side, color) {
+  const dx = target[0]-shoulder[0], dy = target[1]-shoulder[1];
+  const distance = Math.hypot(dx,dy) || 1;
+  const length = Math.min(distance,28);
+  const ux = dx/distance, uy = dy/distance;
+  const wrist = [shoulder[0]+ux*length,shoulder[1]+uy*length];
+  const bend = Math.sqrt(Math.max(0,14.4**2-(length/2)**2))*side;
+  const elbow = [shoulder[0]+ux*length/2+uy*bend,shoulder[1]+uy*length/2-ux*bend];
+  limb(ctx,shoulder,elbow,wrist,[4.6,3.8,2.65],color);
+  line(ctx,[[wrist[0]+(elbow[0]-wrist[0])*.13,wrist[1]+(elbow[1]-wrist[1])*.13],wrist],'#25334f',2.2);
+  oval(ctx,wrist[0],wrist[1]+.5,2.9,2.5,'#db9d7e',ink);
+}
+
+function drawSkaterHead(ctx, x, y, facing) {
+  oval(ctx,x,y+7,3.5,5,'#b97d65',ink);
+  ctx.beginPath();
+  ctx.moveTo(x-6,y+9);
+  ctx.quadraticCurveTo(x,y+17,x+6,y+9);
+  ctx.strokeStyle = '#30364b';
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  for (const side of [-1,1]) {
+    const earcup = x+side*6.2;
+    oval(ctx,earcup,y+10.3,2.35,3.25,'#b9bec6',ink);
+    line(ctx,[[earcup-.5,y+9],[earcup-.5,y+11]],'#ece5da',.85);
+  }
+
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(facing < 0 ? -1 : 1,1);
+  shape(ctx,[[-7,-6],[5,-7],[7,-3],[8,-1],[6,0],[5,4],[1,6],[-4,4],[-7,0]],
+    '#e2a584',ink,1.35);
+  shape(ctx,[[-8,-7],[5,-7],[6,-4],[2,-3],[0,-1],[-1,-3],[-3,1],
+    [-4,3],[-6,1],[-9,5],[-8,1],[-10,2]],'#603e34',ink,1.3);
+  line(ctx,[[-8,-2],[-7,-4],[-4,-5]],'#a16c4e',1);
+  line(ctx,[[2,-1],[3.3,-1.25]],'#4b3540',1.25);
+  line(ctx,[[4,2.6],[5.3,2.3]],'#94605e',.8);
+  ctx.beginPath();
+  ctx.moveTo(-8,-5);
+  ctx.bezierCurveTo(-9,-16,3,-17,7,-9);
+  ctx.lineTo(7,-6);
+  ctx.quadraticCurveTo(-1,-5,-8,-5);
+  ctx.closePath();
+  ctx.fillStyle = '#263856';
+  ctx.fill();
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  line(ctx,[[-6,-9],[-3,-12],[1,-12]],'#526988',1.15);
+  shape(ctx,[[-2,-6],[7,-8],[13,-5],[8,-3],[1,-4]],'#3a5374',ink,1.2);
+  ctx.restore();
+}
+
+export function drawRider(ctx, p, pose, animation, finishPose, skew) {
+  const {heading, lean, crouch, reach, reachSide, gripX, gripY} = pose;
   const time = finishPose ? animation-finishPose.started : 0;
   const coast = finishPose ? 22*(1-(1-Math.min(1,time/.36))**2) : 0;
   const x = p.x+coast, y = p.y;
-  const dismount = poseEase(time/.38);
-  const pickup = poseEase((time-.26)/.57);
-  const cheer = finishPose?.record ? poseEase((time-.68)/.31) : 0;
-  const dip = finishPose ? 9*Math.sin(Math.PI*poseEase(time/.62)) : 0;
-  const boardX = x+pickup*8, boardY = y-pickup*24;
-  const turn = heading-Math.PI/2;
-  const tuckAngle = -1.99-turn;
-  const boardTurn = turn+Math.atan2(Math.sin(tuckAngle),Math.cos(tuckAngle))*pickup;
+  const standing = poseEase(time/.48);
+  const pickup = poseEase((time-.28)/.57);
+  const cheer = finishPose?.record ? poseEase((time-.73)/.34) : 0;
+  const bend = finishPose ? 11*Math.sin(Math.PI*poseEase(time/.65)) : 0;
   const dx = Math.cos(heading), dy = Math.sin(heading);
-  const roll = active ? Math.sin(animation*9)*Math.min(p.speed/62,1.7) : 0;
-  const inward = p.attached ? (route.lamp.x-x)/p.attached.radius : 0;
-  const lean = (inward*22 + dx*5 + p.slip*8)*(1-dismount);
-  const hipsX = x+lean*.42, hipsY = y-12+roll-dismount*10+dip*.4;
-  const shoulderX = x+lean, shoulderY = y-(p.attached ? 28 : 35)+roll-dismount*11+dip;
-  oval(ctx,x+11,y+10,25,11,'#35375f65');
+  const boardAngle = heading-Math.PI/2;
+  const hipX = (lean+reach*gripX*.11)*(1-standing);
+  const hipY = -25+5*crouch*(1-standing)-standing*4+bend*.55;
+  let chestX = hipX+dx*3*(1-standing)+reach*gripX*.29;
+  let chestY = hipY-21+crouch*(1-standing)*2+bend*.25;
+  const nearPoleY = clampPose(chestY+4,gripY-62,gripY-15);
+  chestY += clampPose(nearPoleY-chestY,-19,8)*reach*.8;
+  const grip = [gripX+skew*nearPoleY,nearPoleY];
+  const gripDx = grip[0]-(chestX+reachSide*9);
+  const gripDy = grip[1]-(chestY+4-reachSide*dy*1.6);
+  const extension = Math.hypot(gripDx,gripDy) || 1;
+  const shoulderShift = clampPose(extension-26,0,10)*reach;
+  chestX += gripDx/extension*shoulderShift;
+  chestY += gripDy/extension*shoulderShift;
+  const left = [chestX-9,chestY+4+dy*1.6];
+  const right = [chestX+9,chestY+4-dy*1.6];
+  const restLeft = [left[0]-5-lean*.2,left[1]+21+crouch*2];
+  const restRight = [right[0]+5-lean*.2,right[1]+21+crouch*2];
+  const leftHand = reachSide < 0 ? [mixPose(restLeft[0],grip[0],reach),mixPose(restLeft[1],grip[1],reach)] : restLeft;
+  const rightHand = reachSide > 0 ? [mixPose(restRight[0],grip[0],reach),mixPose(restRight[1],grip[1],reach)] : restRight;
 
-  if (pickup < .3) drawSkateboard(ctx,boardX,boardY,boardTurn);
+  oval(ctx,x+9,y+8,25,11,'#35375f65');
+  if (pickup < .24) drawSkateboard(ctx,x,y,boardAngle);
 
-  const stance = [-1,1].map(side=>({
-    side,
-    x:x+(dx*side*13-dy*side*4)*(1-dismount)+side*8*dismount,
-    y:y+(dy*side*13+dx*side*4)*(1-dismount)+side*2*dismount,
-  })).sort((a,b)=>a.y-b.y);
-  for (const {side,x:fx,y:fy} of stance) {
-    const kneeX = (hipsX+fx)*.5+(side*5)-(dy*5);
-    const kneeY = (hipsY+fy)*.5-2;
-    shape(ctx,[[hipsX+side*6-6,hipsY-5],[hipsX+side*6+6,hipsY-5],[kneeX+7,kneeY],
-      [fx+6,fy-3],[fx-6,fy-3],[kneeX-7,kneeY+2]],side>0?'#687caa':'#506a9b',ink,2.2);
-    line(ctx,[[kneeX+side*3,kneeY-1],[fx+side*3,fy-6]],'#9ba9c9',1.4);
+  ctx.save();
+  ctx.translate(x,y);
+  // Height is vertical on screen. Only the feet inherit the street's ground-plane skew.
+  ctx.transform(1,0,-skew,1,0,0);
+  if (!finishPose) drawArm(ctx,left,leftHand,-1,'#2c3b57');
+
+  const stance = [-1,1].map(side => {
+    const step = poseEase((time-(side>0 ? .08 : 0))/.36);
+    const groundY = (dy*13+dx*4.4)*side;
+    const groundX = (dx*13-dy*4.4)*side;
+    const fy = mixPose(groundY,side*1.8,step);
+    const fx = mixPose(groundX+skew*groundY,side*8.6,step);
+    return {side,step,fx,fy};
+  }).sort((a,b)=>a.fy-b.fy);
+  for (const {side,step,fx,fy} of stance) {
+    const hip = [hipX+side*4.6,hipY-2];
+    const ankle = [fx,fy-3.5];
+    const knee = [(hip[0]+fx)*.5-dy*(3+crouch*3)*(1-step)+side*2,
+      (hip[1]+fy)*.5-(2.5+crouch*3)*(1-step)];
+    limb(ctx,hip,knee,ankle,[6.7,6.1,4.7],side>0?'#344864':'#283a55');
+    line(ctx,[[hip[0]+side*2,hip[1]+6],[knee[0]+side*2,knee[1]+1],[fx+side*2,fy-6]],'#607691',.9);
+    line(ctx,[[fx-3,fy-5],[fx+3,fy-5.7]],'#78869a',.9);
     ctx.save();
-    ctx.translate(fx,fy-3);
-    ctx.rotate(heading*(1-dismount)-.18*side*dismount);
-    oval(ctx,0,0,8.5,4.3,'#fbedd1',ink);
-    line(ctx,[[0,-2],[3,1]],'#9b645c',1.6);
+    ctx.translate(fx,fy-2.6);
+    const footTurn = Math.atan2(dy,dx)+(side>0 ? .37 : -.2);
+    ctx.rotate(mixPose(Math.atan2(Math.sin(footTurn),Math.cos(footTurn)),side*.12,step));
+    shape(ctx,[[-7,-.5],[-5,-3],[1,-3.3],[6,-2],[9,0],[8,3],[-6,3.4],[-8,2]],'#eee4d6',ink,1.25);
+    line(ctx,[[-6,1.8],[5,1.8],[7,1]],'#9c5962',1.1);
+    line(ctx,[[0,-2],[1,0],[3,-1],[4,.3]],'#fffbec',.85);
     ctx.restore();
   }
 
-  if (!finishPose) sleeve(ctx,shoulderX+7,shoulderY+5,shoulderX+15,shoulderY+13,shoulderX+22+roll,shoulderY+8,'#b75d50');
-  shape(ctx,[[shoulderX-12,shoulderY-2],[shoulderX+9,shoulderY-3],[shoulderX+15,shoulderY+7],
-    [hipsX+11,hipsY+2],[hipsX-10,hipsY+3],[shoulderX-17,shoulderY+8]],'#dd7958',ink,2.4);
-  line(ctx,[[shoulderX-8,shoulderY-2],[shoulderX-4,shoulderY+4],[shoulderX+5,shoulderY+4],
-    [shoulderX+10,shoulderY-1]],'#f1ab80',2.7);
-  const pocketY = (shoulderY+hipsY)*.5+2;
-  line(ctx,[[hipsX-5,pocketY],[hipsX-7,pocketY+4],[hipsX+6,pocketY+4],[hipsX+8,pocketY]],'#a4524d',1.6);
-  line(ctx,[[shoulderX-3,shoulderY+4],[shoulderX-4,shoulderY+11]],'#f5cf9f',1.3);
-  line(ctx,[[shoulderX+3,shoulderY+4],[shoulderX+2,shoulderY+10]],'#f5cf9f',1.3);
+  ctx.beginPath();
+  ctx.moveTo(left[0]-2,left[1]);
+  ctx.quadraticCurveTo(chestX,chestY-3,right[0]+2,right[1]-1);
+  ctx.lineTo(right[0]+1,right[1]+7);
+  ctx.quadraticCurveTo(hipX+7,hipY-7,hipX+8.7,hipY+1);
+  ctx.quadraticCurveTo(hipX,hipY+3,hipX-8.7,hipY+1);
+  ctx.quadraticCurveTo(hipX-8,hipY-7,left[0]-1,left[1]+7);
+  ctx.closePath();
+  ctx.fillStyle = '#a9adb5';
+  ctx.fill();
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 1.55;
+  ctx.stroke();
+  line(ctx,[[left[0]+4,left[1]+7],[hipX-5,hipY-4],[hipX-3,hipY-1]],'#777f90',1.2);
+  line(ctx,[[right[0]-4,right[1]+7],[hipX+5,hipY-5]],'#c5c6c8',1.25);
+  line(ctx,[[hipX-6,hipY+.7],[hipX+7,hipY+.3]],'#747b8a',1);
 
   if (finishPose) {
-    const reach = poseEase(time/.32);
-    if (pickup >= .3) drawSkateboard(ctx,boardX,boardY,boardTurn);
-    const handX = (shoulderX+22)*(1-reach)+(boardX-10*pickup)*reach;
-    const handY = (shoulderY+8)*(1-reach)+(boardY+3*pickup)*reach;
-    const elbowX = shoulderX+19+pickup*4;
-    const elbowY = (shoulderY+handY)*.5+7+pickup*4;
-    sleeve(ctx,shoulderX+10,shoulderY+4,elbowX,elbowY,handX,handY,'#e88866');
-    sleeve(ctx,shoulderX-11,shoulderY+4,shoulderX-18-cheer*5,shoulderY+13-cheer*25,
-      shoulderX-23-cheer*7,shoulderY+13+dismount*9-cheer*47,'#ec8e66');
-  } else if (p.attached) {
-    const handX = route.lamp.x-2, handY = route.lamp.y-35;
-    const grabShoulder = shoulderX+Math.sign(handX-shoulderX)*8;
-    sleeve(ctx,grabShoulder,shoulderY+5,(grabShoulder+handX)*.5,(shoulderY+handY)*.5+6,handX,handY,'#e88866');
+    const carryX = pickup*8, carryY = pickup*-27;
+    const turn = -1.98-boardAngle;
+    if (pickup >= .24) {
+      drawSkateboard(ctx,carryX,carryY,boardAngle+Math.atan2(Math.sin(turn),Math.cos(turn))*pickup);
+    }
+    const lift = poseEase((time-.1)/.31);
+    drawArm(ctx,right,[mixPose(restRight[0],carryX-9*pickup,lift),
+      mixPose(restRight[1],carryY+3*pickup,lift)],1,'#364c6e');
+    drawArm(ctx,left,[restLeft[0]-7*cheer,restLeft[1]-45*cheer],-1,'#3c5375');
   } else {
-    sleeve(ctx,shoulderX-11,shoulderY+4,shoulderX-17,shoulderY+13,shoulderX-23+roll,shoulderY+13,'#ec8e66');
+    drawArm(ctx,right,rightHand,1,'#364c6e');
   }
-  const headY = shoulderY-7;
-  oval(ctx,shoulderX+1,headY,8.7,9,'#eab489',ink);
-  shape(ctx,[[shoulderX-8,headY-6],[shoulderX+8,headY-7],[shoulderX+7,headY+1],
-    [shoulderX+3,headY-1],[shoulderX-2,headY+3],[shoulderX-2,headY],[shoulderX-10,headY+4],
-    [shoulderX-9,headY+1],[shoulderX-13,headY+2]],'#644742',ink,1.5);
-  oval(ctx,shoulderX-2,headY-8,11.2,7.4,'#384767',ink);
-  line(ctx,[[shoulderX-11,headY-8],[shoulderX-4,headY-12],[shoulderX+3,headY-12]],'#9aaec3',1.7);
-  line(ctx,[[shoulderX+4,headY-6],[shoulderX+5,headY+1]],'#444057',1.6);
-  oval(ctx,shoulderX-4,headY-9,2.2,1.7,'#f1bd76');
+  drawSkaterHead(ctx,chestX+dx*2,chestY-9,Math.abs(dx)<.17 ? 1 : dx);
+  ctx.restore();
 }
