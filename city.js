@@ -730,8 +730,8 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
 
   const stance = [-1,1].map(side => {
     const step = poseEase((time-(side>0 ? .08 : 0))/.36);
-    const groundY = (dy*13+dx*4)*side;
-    const groundX = (dx*13-dy*4)*side;
+    const groundY = (dy*13-dx*3)*side;
+    const groundX = (dx*13+dy*3)*side;
     const fy = mixPose(groundY,side*1.8,step);
     const fx = mixPose(groundX+skew*groundY,side*8.6,step);
     return {side,step,fx,fy};
@@ -747,8 +747,8 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
     ctx.save();
     ctx.translate(ankle[0],fy-3);
     ctx.transform(1,0,skew*(1-step),1,0,0);
-    const toStanding = -.18*side-heading;
-    ctx.rotate(heading+Math.atan2(Math.sin(toStanding),Math.cos(toStanding))*step);
+    const toStanding = -.18*side-boardAngle;
+    ctx.rotate(boardAngle+Math.atan2(Math.sin(toStanding),Math.cos(toStanding))*step);
     shape(ctx,[[-7,-.5],[-5,-3],[1,-3.3],[6,-2],[9,0],[8,3],[-6,3.4],[-8,2]],'#eee4d6',ink,1.25);
     line(ctx,[[-6,1.8],[5,1.8],[7,1]],'#9c5962',1.1);
     line(ctx,[[0,-2],[1,0],[3,-1],[4,.3]],'#fffbec',.85);
