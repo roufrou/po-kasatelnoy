@@ -681,6 +681,15 @@ function drawSkaterHead(ctx, x, y, facing) {
   ctx.restore();
 }
 
+function positionSkaterFoot(ctx, {side,step,fx,fy}, boardAngle, skew) {
+  ctx.translate(fx,fy-3*step);
+  ctx.transform(1,0,skew*(1-step),1,0,0);
+  const footAngle = boardAngle+Math.PI;
+  const toStanding = -.18*side-footAngle;
+  ctx.rotate(footAngle+Math.atan2(Math.sin(toStanding),Math.cos(toStanding))*step);
+  ctx.scale(mixPose(.82,1,step),1);
+}
+
 export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
   const {heading, lean, reach, reachSide, gripX, gripY} = pose;
   const time = finishPose ? animation-finishPose.started : 0;
@@ -736,7 +745,16 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
     const fx = mixPose(groundX+skew*groundY,side*8.6,step);
     return {side,step,fx,fy};
   }).sort((a,b)=>a.fy-b.fy);
-  for (const {side,step,fx,fy} of stance) {
+  for (const foot of stance) {
+    ctx.save();
+    positionSkaterFoot(ctx,foot,boardAngle,skew);
+    shape(ctx,[[-4.5,-2.8],[3.5,-3.15],[5.4,-3.9],[8.2,-2.5],
+      [8.6,-.6],[8.2,2.5],[5.4,3.9],[3.5,3.15],[-4.5,2.8]],'#eee4d6',ink,1.15);
+    ctx.restore();
+  }
+
+  for (const foot of stance) {
+    const {side,step,fx,fy} = foot;
     const hip = [hipX+side*mixPose(6,4.6,step),hipY-mixPose(5,2,step)];
     const ankle = [fx,fy-1.6];
     const denim = side>0 ? '#344864' : '#283a55';
@@ -745,14 +763,7 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
     limb(ctx,hip,knee,ankle,[7.35,7.05,6.15],denim);
     line(ctx,[[hip[0]+side*2,hip[1]+6],[knee[0]+side*2,knee[1]+1],[fx+side*2,fy-6]],'#607691',.9);
     ctx.save();
-    ctx.translate(fx,fy-3*step);
-    ctx.transform(1,0,skew*(1-step),1,0,0);
-    const footAngle = boardAngle+Math.PI;
-    const toStanding = -.18*side-footAngle;
-    ctx.rotate(footAngle+Math.atan2(Math.sin(toStanding),Math.cos(toStanding))*step);
-    ctx.scale(mixPose(.82,1,step),1);
-    shape(ctx,[[3.5,-3.15],[5.4,-3.9],[8.2,-2.5],[8.6,-.6],
-      [8.2,2.5],[5.4,3.9],[3.5,3.15]],'#eee4d6',ink,1.15);
+    positionSkaterFoot(ctx,foot,boardAngle,skew);
     shape(ctx,[[-5,-4.1],[.5,-4.75],[4.5,-4.25],[5.05,0],[4.35,4.35],
       [-.3,4.95],[-5,4.1]],denim);
     line(ctx,[[4.5,-4.25],[5.05,0],[4.35,4.35]],ink,1.05);
