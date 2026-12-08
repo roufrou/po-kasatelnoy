@@ -690,6 +690,11 @@ function positionSkaterFoot(ctx, {side,step,fx,fy}, boardAngle, skew) {
   ctx.scale(mixPose(.82,1,step),1);
 }
 
+const drapedHem = [
+  [-6,-5],[-2,-6.8],[2,-6.6],[5.3,-5.7],[6.05,-3.3],[5.9,-1.5],
+  [6.45,.1],[6,2.4],[6.1,4.7],[4.3,6.2],[0,6.55],[-3.4,6],[-6,4.6],
+];
+
 export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
   const {heading, lean, reach, reachSide, gripX, gripY} = pose;
   const time = finishPose ? animation-finishPose.started : 0;
@@ -756,18 +761,26 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
   for (const foot of stance) {
     const {side,step,fx,fy} = foot;
     const hip = [hipX+side*mixPose(6,4.6,step),hipY-mixPose(5,2,step)];
-    const ankle = [fx,fy-1.6];
+    const ankle = [fx,fy+.4];
     const denim = side>0 ? '#344864' : '#283a55';
     const knee = [(hipX+fx)*.5+(side*5-dy*5-skew*2)*(1-step)+side*.6*step,
       (hipY+fy)*.5-2];
-    limb(ctx,hip,knee,ankle,[7.35,7.05,6.15],denim);
-    line(ctx,[[hip[0]+side*2,hip[1]+6],[knee[0]+side*2,knee[1]+1],[fx+side*2,fy-6]],'#607691',.9);
     ctx.save();
     positionSkaterFoot(ctx,foot,boardAngle,skew);
-    shape(ctx,[[-5,-4.1],[.5,-4.75],[4.5,-4.25],[5.05,0],[4.35,4.35],
-      [-.3,4.95],[-5,4.1]],denim);
-    line(ctx,[[4.5,-4.25],[5.05,0],[4.35,4.35]],ink,1.05);
-    line(ctx,[[2.8,-3.95],[3.25,0],[2.65,4.02]],'#687c96',.85);
+    shape(ctx,drapedHem,denim,ink,1.35);
+    ctx.restore();
+
+    limb(ctx,hip,knee,ankle,[7.35,7.05,6.65],denim);
+    line(ctx,[[hip[0]+side*2,hip[1]+6],[knee[0]+side*2,knee[1]+1],
+      [fx+side*2,fy-5]],'#607691',.9);
+
+    ctx.save();
+    positionSkaterFoot(ctx,foot,boardAngle,skew);
+    shape(ctx,drapedHem,denim);
+    shape(ctx,[[2.9,-5.5],[5.3,-5.7],[6.05,-3.3],[5.9,-1.5],[6.45,.1],
+      [6,2.4],[6.1,4.7],[4.3,6.2],[3.3,3.8],[4.45,1.4],[3.65,-.6]],'#202e48');
+    line(ctx,[[.25,-5.2],[2.5,-2.5],[2.05,.5],[3.1,3.7],[2.25,5.25]],'#627b96',1.25);
+    line(ctx,[[5.3,-5.7],[6.05,-3.3],[5.9,-1.5],[6.45,.1],[6,2.4],[6.1,4.7],[4.3,6.2]],ink,1.1);
     ctx.restore();
   }
 
