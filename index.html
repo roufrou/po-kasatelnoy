@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5eddb">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="game.js"></script>
+  <title>По касательной — вечерний спуск</title>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <div>
+        <p class="eyebrow"><span class="sun" aria-hidden="true">✷</span> ВЕЧЕРНИЙ СПУСК</p>
+        <h1>По касательной<span>.</span></h1>
+      </div>
+      <p class="intro">Вниз по склону, ухватись за фонарь и по касательной в переулок!</p>
+    </header>
+    <section class="frame" aria-label="Игра «По касательной»">
+      <canvas id="city" aria-label="Вид на скейтера и маршрут"></canvas>
+      <div class="clockboard" aria-label="Время и личный рекорд">
+        <div><small>ВРЕМЯ</small><span id="time">00.00</span></div>
+        <div><small>РЕКОРД</small><span id="record">—</span></div>
+      </div>
+      <div class="route" aria-label="Схема маршрута">
+        <div class="route-title"><span></span> МАРШРУТ</div>
+        <canvas id="map" width="216" height="76" aria-hidden="true"></canvas>
+      </div>
+      <button id="pause" class="pause-button" type="button" aria-label="Пауза" aria-controls="pause-panel" aria-expanded="false" title="Пауза (P / Esc)" disabled>
+        <span class="pause-bars" aria-hidden="true"></span>
+      </button>
+      <div class="notice" id="notice"></div>
+      <div class="pause-panel" id="pause-panel" hidden>
+        <p>Пауза</p>
+        <button id="resume" class="run-button" type="button">Продолжить</button>
+      </div>
+      <div class="start" id="overlay">
+        <button id="play" class="run-button" type="button"><span>На старт</span><span class="play-arrow" aria-hidden="true"></span></button>
+      </div>
+      <section id="results" class="results" aria-labelledby="result" hidden>
+        <div id="confetti" class="confetti" aria-hidden="true"></div>
+        <header class="results-bar">
+          <span class="finish-icon" aria-hidden="true"></span>
+          <h2 id="result">Финиш</h2>
+        </header>
+        <div class="results-body">
+          <dl class="results-times">
+            <div><dt>Время заезда</dt><dd><span id="finish-time">00.00</span> <small>с</small></dd></div>
+            <div><dt>Личный рекорд</dt><dd><span id="finish-best">00.00</span> <small>с</small></dd></div>
+          </dl>
+          <button id="replay" class="run-button" type="button"><span>Ещё раз</span><span class="play-arrow" aria-hidden="true"></span></button>
+        </div>
+      </section>
+      <p id="touch-note" class="touch-note">Для игры откройте страницу на компьютере с мышью или трекпадом.</p>
+    </section>
+    <footer>
+      <div class="controls" aria-label="Управление">
+        <span><kbd>Мышь</kbd> рулить</span>
+        <span><kbd>ЛКМ</kbd><i> / </i><kbd>Пробел</kbd> удерживать зацеп</span>
+        <span><kbd>R</kbd> заново</span>
+        <span><kbd>P</kbd> пауза</span>
+      </div>
+      <button id="sound" class="sound" type="button" aria-pressed="false"><span aria-hidden="true">♫</span> Звук вкл.</button>
+    </footer>
+  </main>
+</body>
+</html>
