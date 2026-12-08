@@ -5,7 +5,7 @@ const clamp = (n,low,high) => Math.max(low,Math.min(high,n));
 export const STEP = 1/120;
 export const PUSH = {contact:.14, release:.32, duration:.56};
 const MAX_ROLL_SPEED = 125;
-const MAX_PUSH_SPEED = 165;
+const MAX_PUSH_SPEED = 190;
 
 export function makeRider() {
   const {heading} = route.start;

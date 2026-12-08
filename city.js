@@ -514,10 +514,8 @@ function lampPaving(ctx, {x,y}) {
   }
 }
 
-const tileSize = 512;
+export const tileSize = 512;
 const tileBleed = 3;
-const cacheLimit = 32;
-const tiles = new Map();
 function composeBuildings() {
   const fronts = route.buildings.map(b => ({...b}));
   for (const front of fronts) {
@@ -1124,7 +1122,8 @@ function drawGroundImage(ctx,{canvas,x,y,unit}) {
   ctx.drawImage(canvas,x,y,canvas.width*unit,canvas.height*unit);
 }
 
-function paintTile(x,y) {
+// Used by the ground asset baker. Gameplay draws the resulting images.
+export function paintGroundTile(x,y) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = tileSize+tileBleed*2;
   const ctx = canvas.getContext('2d');
@@ -1173,18 +1172,7 @@ export function paintCity() {
     .sort((a,b) => a.y+a.depth-b.y-b.depth);
 }
 
-export function drawCity(ctx,buildings,view,rider) {
-  for (let row=Math.floor(view.top/tileSize); row<=Math.floor(view.bottom/tileSize); row++) {
-    for (let column=Math.floor(view.left/tileSize); column<=Math.floor(view.right/tileSize); column++) {
-      const key = row+':'+column;
-      const x = column*tileSize, y = row*tileSize;
-      const tile = tiles.get(key) ?? paintTile(x,y);
-      tiles.delete(key);
-      tiles.set(key,tile);
-      if (tiles.size>cacheLimit) tiles.delete(tiles.keys().next().value);
-      drawGroundImage(ctx,tile);
-    }
-  }
+export function drawBuildings(ctx,buildings,view,rider) {
   for (const b of buildings) {
     const x = b.x-b.offset, y = b.y-b.roofOffset;
     if (x>view.right || x+b.canvas.width<view.left || y>view.bottom || y+b.canvas.height<view.top) continue;

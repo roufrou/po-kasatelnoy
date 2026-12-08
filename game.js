@@ -1,4 +1,5 @@
-import { paintCity, drawCity, drawLamp, drawBenchCat, drawPlanterTrees, drawRider, drawDebug, drawCoastLife, drawScenery, drawSceneryFurniture, drawParkBreeze, drawPlazaFountain } from './city.js';
+import { paintCity, drawBuildings, drawLamp, drawBenchCat, drawPlanterTrees, drawRider, drawDebug, drawCoastLife, drawScenery, drawSceneryFurniture, drawParkBreeze, drawPlazaFountain } from './city.js';
+import { drawGround } from './ground.js';
 import { route, makeProgress, advanceProgress, isOnSquare, traceStreet, traceEllipse, projectedGroundY, unprojectGroundY } from './routes.js';
 import { STEP, makeRider, skate, canGrab, canReleaseToRoad } from './skate.js';
 
@@ -27,6 +28,7 @@ const map = document.querySelector('#map').getContext('2d');
 const clock = document.querySelector('#time');
 const record = document.querySelector('#record');
 const play = document.querySelector('#play');
+const playLabel = play.querySelector('span');
 const replay = document.querySelector('#replay');
 const results = document.querySelector('#results');
 const finishTime = document.querySelector('#finish-time');
@@ -137,7 +139,7 @@ soundButton.addEventListener('click',() => {
 });
 
 function reset() {
-  if (touchOnly.matches) return;
+  if (touchOnly.matches || (state==='ready' && play.disabled)) return;
   initializeSound();
   player = makeRider();
   Object.assign(riderPose,{heading:player.heading,lean:0,reach:0,reachSide:1,gripX:0,gripY:0});
@@ -471,7 +473,12 @@ function draw(releaseReady) {
     left:Math.min(...corners.map(p => p.x)),right:Math.max(...corners.map(p => p.x)),
     top:Math.min(...corners.map(p => p.y))-36,bottom:Math.max(...corners.map(p => p.y))+36,
   };
-  drawCity(ctx,backdrop,view,player);
+  const groundReady = drawGround(ctx,view);
+  if (state==='ready' && play.disabled===groundReady) {
+    play.disabled = !groundReady;
+    playLabel.textContent = groundReady ? 'На старт' : 'Загружаем трассу…';
+  }
+  drawBuildings(ctx,backdrop,view,player);
   drawCoastLife(ctx,view,animation,!reducedMotion.matches);
   drawParkBreeze(ctx,view,animation,!reducedMotion.matches);
   drawSceneryFurniture(ctx,view);
