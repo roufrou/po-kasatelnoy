@@ -730,26 +730,27 @@ export function drawRider(ctx, p, pose, animation, finishPose, skew, rolling) {
 
   const stance = [-1,1].map(side => {
     const step = poseEase((time-(side>0 ? .08 : 0))/.36);
-    const groundY = (dy*13-dx*3)*side;
-    const groundX = (dx*13+dy*3)*side;
+    const groundY = dy*13*side;
+    const groundX = dx*13*side;
     const fy = mixPose(groundY,side*1.8,step);
     const fx = mixPose(groundX+skew*groundY,side*8.6,step);
     return {side,step,fx,fy};
   }).sort((a,b)=>a.fy-b.fy);
   for (const {side,step,fx,fy} of stance) {
     const hip = [hipX+side*mixPose(6,4.6,step),hipY-mixPose(5,2,step)];
-    const ankle = [fx-skew*3*(1-step),fy-3.5];
+    const ankle = [fx,fy-3.5];
     const knee = [(hipX+fx)*.5+(side*5-dy*5-skew*2)*(1-step)+side*.6*step,
       (hipY+fy)*.5-2];
     limb(ctx,hip,knee,ankle,[7.35,7.05,6.15],side>0?'#344864':'#283a55');
     line(ctx,[[hip[0]+side*2,hip[1]+6],[knee[0]+side*2,knee[1]+1],[fx+side*2,fy-6]],'#607691',.9);
     line(ctx,[[fx-4.5,fy-4.7],[fx+4.5,fy-5.4]],'#78869a',1);
     ctx.save();
-    ctx.translate(ankle[0],fy-3);
+    ctx.translate(fx,fy-3*step);
     ctx.transform(1,0,skew*(1-step),1,0,0);
     const footAngle = boardAngle+Math.PI;
     const toStanding = -.18*side-footAngle;
     ctx.rotate(footAngle+Math.atan2(Math.sin(toStanding),Math.cos(toStanding))*step);
+    ctx.scale(mixPose(.82,1,step),1);
     shape(ctx,[[-7,-.5],[-5,-3],[1,-3.3],[6,-2],[9,0],[8,3],[-6,3.4],[-8,2]],'#eee4d6',ink,1.25);
     line(ctx,[[-6,1.8],[5,1.8],[7,1]],'#9c5962',1.1);
     line(ctx,[[0,-2],[1,0],[3,-1],[4,.3]],'#fffbec',.85);
