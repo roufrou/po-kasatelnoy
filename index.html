@@ -16,13 +16,14 @@
         <p class="eyebrow"><span class="sun" aria-hidden="true">✷</span> ВЕЧЕРНИЙ СПУСК</p>
         <h1>По касательной<span>.</span></h1>
       </div>
-      <p class="intro">С серпантина через старый город к морю. Выбери путь к финишу на мини-карте.</p>
+      <p class="intro">Через северный парк и городские кварталы к морю. Выбери путь к финишу на мини-карте.</p>
     </header>
     <section class="frame" aria-label="Игра «По касательной»">
       <canvas id="city" aria-label="Вид на скейтера и маршрут"></canvas>
-      <div class="clockboard" aria-label="Время и личный рекорд">
+      <div class="clockboard" aria-label="Время, рекорд и скорость">
         <div><small>ВРЕМЯ</small><span id="time">00.00</span></div>
         <div><small>РЕКОРД</small><span id="record">—</span></div>
+        <div class="speed"><small>СКОРОСТЬ</small><span id="speed">0</span></div>
       </div>
       <div class="route" aria-label="Схема маршрута">
         <div class="route-title"><span></span> МАРШРУТ</div>
@@ -31,6 +32,7 @@
       <button id="pause" class="pause-button" type="button" aria-label="Пауза" aria-controls="pause-panel" aria-expanded="false" title="Пауза (P / Esc)" disabled>
         <span class="pause-bars" aria-hidden="true"></span>
       </button>
+      <button id="fullscreen" class="fullscreen-button" type="button" aria-label="На весь экран" title="На весь экран" aria-pressed="false" hidden><span aria-hidden="true">⛶</span></button>
       <div class="notice" id="notice"></div>
       <div class="pause-panel" id="pause-panel" hidden>
         <p>Пауза</p>

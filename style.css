@@ -33,7 +33,7 @@ h1 span { color: var(--orange); }
 .route { top: 16px; right: 16px; background: #242844; color: var(--paper); padding: 9px 11px 6px; border-radius: 6px; box-shadow: 2px 3px 0 #1b203168; }
 .route-title { display: flex; align-items: center; gap: 6px; }
 .route-title span { background: #f28a57; width: 5px; height: 5px; border-radius: 50%; }
-#map { display: block; width: 110px; height: 104px; }
+#map { display: block; width: 90px; height: 85px; }
 .start { left: 50%; bottom: 30px; transform: translateX(-50%); text-align: center; }
 button { font: inherit; cursor: pointer; }
 .run-button { background: #f17d4e; border: 2px solid var(--ink); border-radius: 7px; color: #20233c; padding: 11px 16px 11px 19px; min-width: 167px; display: inline-flex; gap: 23px; align-items: center; justify-content: space-between; font-size: 17px; font-weight: 850; box-shadow: 3px 4px 0 #262640; }
@@ -51,7 +51,7 @@ button:focus-visible { outline: 3px solid #fff4bf; outline-offset: 3px; }
 .pause-button {
   position: absolute;
   top: 16px;
-  right: 158px;
+  right: 136px;
   width: 43px;
   height: 39px;
   display: grid;
@@ -210,4 +210,27 @@ kbd { font: 750 11px/1 system-ui, sans-serif; color: var(--ink); background: #ff
 @media (any-pointer: coarse) and (not (any-pointer: fine)) {
   .start, .pause-button, footer { display: none; }
   .touch-note { display: block; position: absolute; left: 12px; right: 12px; bottom: 12px; margin: 0; }
+}
+
+
+.fullscreen-button {
+  position: absolute;
+  top: 62px;
+  right: 136px;
+  width: 43px;
+  height: 33px;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 2px 3px 0 #262640;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 19px;
+  line-height: 1;
+}
+.fullscreen-button:hover { background: #fff7e2; }
+.clockboard .speed { min-width: 62px; }
+.frame:fullscreen { width: 100%; height: 100%; border: 0; border-radius: 0; }
+@media (max-width: 660px) {
+  .fullscreen-button { right: 16px; }
+  .clockboard div { min-width: 66px; padding-inline: 8px; }
 }

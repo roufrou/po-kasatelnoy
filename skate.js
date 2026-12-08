@@ -1,11 +1,11 @@
-import { route, canOccupy, clearanceAt } from './routes.js';
+import { route, canOccupy, clearanceAt, slopeAcceleration } from './routes.js';
 
 const angleDistance = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const clamp = (n,low,high) => Math.max(low,Math.min(high,n));
 export const STEP = 1/120;
 export const PUSH = {contact:.14, release:.32, duration:.56};
 const MAX_ROLL_SPEED = 125;
-const MAX_PUSH_SPEED = 150;
+const MAX_PUSH_SPEED = 165;
 
 export function makeRider() {
   const {heading} = route.start;
@@ -33,9 +33,8 @@ export function canGrab(p) {
 export function canReleaseToRoad(p) {
   if (!p.attached) return false;
   const {lamp} = p.attached;
-  const gate = lamp.exit;
   const dx = p.vx/p.speed, dy = p.vy/p.speed;
-  if (dx*gate.dx+dy*gate.dy<.93) return false;
+  if (!lamp.exits.some(exit => dx*exit.dx+dy*exit.dy>=.93)) return false;
   for (let distance=12; distance<=108; distance+=12) {
     if (!canOccupy(p.x+dx*distance,p.y+dy*distance)) return false;
   }
@@ -109,7 +108,9 @@ export function skate(p, target, hold, dt = STEP, push = false) {
   }
   if (p.attached) {
     const arc = p.attached;
-    const speed = p.speed*Math.exp(-.03*dt);
+    const rolling = p.speed*Math.exp(-.03*dt);
+    const slope = slopeAcceleration(p.x,p.y,p.heading);
+    const speed = clamp(rolling+slope*dt,0,Math.max(MAX_ROLL_SPEED,p.speed));
     const angle = arc.angle+arc.direction*speed/arc.radius*dt;
     const x = arc.lamp.x+Math.cos(angle)*arc.radius;
     const y = arc.lamp.y+Math.sin(angle)*arc.radius;
@@ -139,13 +140,13 @@ export function skate(p, target, hold, dt = STEP, push = false) {
   p.slip = Math.sin(mismatch);
   const traction = 6.1-p.speed*.031;
   const direction = travel+clamp(mismatch,-traction*dt,traction*dt);
-  const slope = p.y<route.parkEnd ? 7*Math.max(0,Math.sin(direction)) : 0;
+  const slope = slopeAcceleration(p.x,p.y,direction);
   if (push && p.pushTime===null) p.pushTime = 0;
   let thrust = 0;
   if (p.pushTime!==null) {
     const next = p.pushTime+dt;
     const planted = Math.max(0,Math.min(next,PUSH.release)-Math.max(p.pushTime,PUSH.contact));
-    thrust = 135*planted*Math.max(0,Math.cos(mismatch));
+    thrust = 148.5*planted*Math.max(0,Math.cos(mismatch));
     p.pushTime = next<PUSH.duration ? next : null;
   }
   const rollingLimit = Math.max(MAX_ROLL_SPEED,p.speed);

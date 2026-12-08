@@ -1,8 +1,27 @@
-import { paintCity, drawCity, drawLamp, drawBenchCat, drawPlanterTrees, drawRider, drawDebug } from './city.js';
-import { route, makeProgress, advanceProgress, isOnSquare, traceStreet, traceEllipse } from './routes.js';
+import { paintCity, drawCity, drawLamp, drawBenchCat, drawPlanterTrees, drawRider, drawDebug, drawCoastLife, drawScenery, drawSceneryFurniture, drawParkBreeze, drawPlazaFountain } from './city.js';
+import { route, makeProgress, advanceProgress, isOnSquare, traceStreet, traceEllipse, projectedGroundY, unprojectGroundY } from './routes.js';
 import { STEP, makeRider, skate, canGrab, canReleaseToRoad } from './skate.js';
 
 const canvas = document.querySelector('#city');
+const frameElement = canvas.closest('.frame');
+const fullscreen = document.querySelector('#fullscreen');
+const speedReadout = document.querySelector('#speed');
+fullscreen.hidden = !document.fullscreenEnabled;
+fullscreen.addEventListener('click',async () => {
+  try {
+    if (document.fullscreenElement===frameElement) await document.exitFullscreen();
+    else await frameElement.requestFullscreen();
+  } catch {
+    fullscreen.blur();
+  }
+});
+document.addEventListener('fullscreenchange',() => {
+  const active = document.fullscreenElement===frameElement;
+  fullscreen.setAttribute('aria-pressed',String(active));
+  const label = active ? 'Выйти из полноэкранного режима' : 'На весь экран';
+  fullscreen.setAttribute('aria-label',label);
+  fullscreen.title = label;
+});
 const ctx = canvas.getContext('2d');
 const map = document.querySelector('#map').getContext('2d');
 const clock = document.querySelector('#time');
@@ -26,7 +45,7 @@ const touchOnly = matchMedia('(any-pointer: coarse) and (not (any-pointer: fine)
 const openingCamera = {x:route.start.x,y:route.start.y+92};
 const camera = {...openingCamera};
 const skew = .235, depth = .84;
-const recordKey = 'tangent.best.coast.v4';
+const recordKey = 'tangent.best.park-and-west.relief.v2';
 const debug = new URLSearchParams(location.search).get('debug') === '1';
 let displayedView;
 let progress = makeProgress();
@@ -302,7 +321,8 @@ function viewZoom() {
 
 function screenToWorld(x,y,view) {
   const vertical = (y-view.height*.48)/view.zoom/depth;
-  return {x:view.x+(x-view.width*.5)/view.zoom-skew*vertical,y:view.y+vertical};
+  const worldX = view.x+(x-view.width*.5)/view.zoom-skew*vertical;
+  return {x:worldX,y:unprojectGroundY(worldX,view.projectedY+vertical)};
 }
 
 function cursorWorld() {
@@ -317,9 +337,10 @@ function update(dt) {
   if (event) sound(event === 'release' && cleanRelease ? 'cleanRelease' : event);
   const activeLamp = player.attached?.lamp;
   if (activeLamp) {
-    riderPose.reachSide = activeLamp.x-player.x+skew*(activeLamp.y-player.y)<0 ? -1 : 1;
+    const dy = projectedGroundY(activeLamp.x,activeLamp.y)-projectedGroundY(player.x,player.y);
+    riderPose.reachSide = activeLamp.x-player.x+skew*dy<0 ? -1 : 1;
     riderPose.gripX = activeLamp.x-2-player.x;
-    riderPose.gripY = activeLamp.y-player.y;
+    riderPose.gripY = dy;
   }
   const smoothing = 1-Math.exp(-13*dt);
   const angle = player.heading-riderPose.heading;
@@ -339,8 +360,9 @@ function update(dt) {
 
   const follow = 1-Math.exp(-4.2*dt);
   const {left,top,right,bottom} = route.bounds;
-  const aimX = Math.max(left,Math.min(right,player.x+player.vx*1.35));
-  const aimY = Math.max(top,Math.min(bottom,player.y+player.vy*1.35));
+  const look = 1.15+Math.min(player.speed/150,1)*.45;
+  const aimX = Math.max(left,Math.min(right,player.x+player.vx*look));
+  const aimY = Math.max(top,Math.min(bottom,player.y+player.vy*look));
   camera.x += (aimX-camera.x)*follow;
   camera.y += (aimY-camera.y)*follow;
 
@@ -374,9 +396,10 @@ mapBase.strokeStyle = '#abb5de';
 mapBase.lineCap = mapBase.lineJoin = 'round';
 for (const street of route.roads) {
   traceStreet(mapBase,street);
-  mapBase.strokeStyle = street.id==='shortcut' ? '#e5a377' :
+  mapBase.strokeStyle = street.district==='park' ? '#c0d5a5' :
+    street.district==='west' ? '#d8a98f' : street.id==='shortcut' ? '#e5a377' :
     street.id==='coast' || street.id.startsWith('square-') ? '#a7c39a' : '#abb5de';
-  mapBase.lineWidth = street.width+street.sidewalk*2;
+  mapBase.lineWidth = .82*(street.width+street.sidewalk*2);
   mapBase.stroke();
 }
 for (const square of route.squares) {
@@ -407,11 +430,11 @@ function drawMap() {
   map.clearRect(0,0,map.canvas.width,map.canvas.height);
   map.drawImage(mapLayer,0,0);
   map.beginPath();
-  map.arc(mapX(player.x),mapY(player.y),4.3,0,Math.PI*2);
+  map.arc(mapX(player.x),mapY(player.y),5.4,0,Math.PI*2);
   map.fillStyle = '#ff8b57';
   map.fill();
   map.lineWidth = 1.8;
-  map.strokeStyle = '#242844';
+  map.strokeStyle = '#fff2ce';
   map.stroke();
 }
 
@@ -424,8 +447,8 @@ function drawTrail() {
     for (const side of [-1,1]) {
       const px = mark.x-dy*side*6, py = mark.y+dx*side*6;
       ctx.beginPath();
-      ctx.moveTo(px-dx*6,py-dy*6);
-      ctx.lineTo(px+dx*2,py+dy*2);
+      ctx.moveTo(px-dx*6,projectedGroundY(px-dx*6,py-dy*6));
+      ctx.lineTo(px+dx*2,projectedGroundY(px+dx*2,py+dy*2));
       ctx.stroke();
     }
   }
@@ -439,20 +462,30 @@ function draw(releaseReady) {
   const zoom = viewZoom();
   ctx.scale(zoom,zoom);
   ctx.transform(1,0,skew,depth,0,0);
-  ctx.translate(-camera.x,-camera.y);
-  displayedView = {...camera,...size,zoom};
+  const projectedY = projectedGroundY(camera.x,camera.y);
+  ctx.translate(-camera.x,-projectedY);
+  displayedView = {...camera,...size,zoom,projectedY};
   const corners = [[0,0],[size.width,0],[0,size.height],[size.width,size.height]]
     .map(([x,y]) => screenToWorld(x,y,displayedView));
   const view = {
     left:Math.min(...corners.map(p => p.x)),right:Math.max(...corners.map(p => p.x)),
-    top:Math.min(...corners.map(p => p.y)),bottom:Math.max(...corners.map(p => p.y)),
+    top:Math.min(...corners.map(p => p.y))-36,bottom:Math.max(...corners.map(p => p.y))+36,
   };
   drawCity(ctx,backdrop,view,player);
+  drawCoastLife(ctx,view,animation,!reducedMotion.matches);
+  drawParkBreeze(ctx,view,animation,!reducedMotion.matches);
+  drawSceneryFurniture(ctx,view);
+  drawScenery(ctx,view,player,false);
   const bench = route.catBench;
   if (bench.x>view.left-50 && bench.x<view.right && bench.y>view.top && bench.y<view.bottom+25) {
     drawBenchCat(ctx,player,animation);
   }
   drawTrail();
+  const fountain = route.planters[0];
+  if (fountain.x>view.left-120 && fountain.x<view.right+120 &&
+      fountain.y>view.top-120 && fountain.y<view.bottom+120) {
+    drawPlazaFountain(ctx,animation,!reducedMotion.matches);
+  }
   const candidate = canGrab(player);
   const active = player.attached?.lamp;
   for (const lamp of route.lamps) {
@@ -461,6 +494,7 @@ function draw(releaseReady) {
   }
   drawPlanterTrees(ctx,player,false);
   drawRider(ctx,player,riderPose,animation,finishPose,skew,state === 'run' || state === 'paused');
+  drawScenery(ctx,view,player,true);
   drawPlanterTrees(ctx,player,true);
   if (debug) drawDebug(ctx,view,player,camera,progress);
   drawMap();
@@ -494,6 +528,8 @@ function frame(now) {
     rollingVolume.gain.setTargetAtTime(playing ? rumble*player.speed*.00073 : 0,audio.currentTime,.045);
     rollingFilter.frequency.setTargetAtTime(390+player.speed*3+Math.abs(player.slip)*630,audio.currentTime,.07);
   }
+  const speedLabel = String(state==='run' || state==='paused' ? Math.round(player.speed) : 0);
+  if (speedReadout.textContent!==speedLabel) speedReadout.textContent = speedLabel;
   draw(releaseReady);
   requestAnimationFrame(frame);
 }
