@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>По касательной · просмотр поз</title>
+<style>
+  body {margin:24px;background:#25273b;color:#fff0d7;font:16px system-ui}
+  main {max-width:840px;margin:auto}
+  canvas {display:block;width:100%;height:auto;background:#aa7d75;border-radius:10px}
+  fieldset {display:flex;flex-wrap:wrap;gap:14px;border:0;padding:16px 0}
+  input,select,button {font:inherit}
+  input[type=range] {flex:1;min-width:130px}
+</style>
+<main>
+  <canvas width="840" height="460" aria-label="Скейтбордист и отладочный скелет"></canvas>
+  <fieldset>
+    <label>Сцена <select id="scene">
+      <option value="roll">Качение</option><option value="push">Отталкивание</option>
+      <option value="turn">Поворот и занос</option><option value="grab">Зацеп и отпускание</option>
+      <option value="hit">Столкновение на дуге</option>
+    </select></label>
+    <button id="play" type="button">Пауза</button>
+    <label><input id="slow" type="checkbox" checked> ×0,35</label>
+    <label><input id="debug" type="checkbox"> Скелет</label>
+    <input id="position" type="range" min="0" value="0" aria-label="Кадр">
+  </fieldset>
+</main>
+<script type="module" src="./rider-demo.js"></script>
+</html>

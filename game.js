@@ -1,4 +1,6 @@
-import { paintCity, drawBuildings, drawLamp, drawBenchCat, drawPlanterTrees, drawRider, drawDebug, drawCoastLife, drawScenery, drawSceneryFurniture, drawParkBreeze, drawPlazaFountain } from './city.js';
+import {drawRider} from './rider-render.js';
+import {makeRiderAnimation,updateRiderAnimation} from './rider-animation.js';
+import { paintCity, drawBuildings, drawLamp, drawBenchCat, drawPlanterTrees, drawDebug, drawCoastLife, drawScenery, drawSceneryFurniture, drawParkBreeze, drawPlazaFountain } from './city.js';
 import { drawGround } from './ground.js';
 import { route, makeProgress, advanceProgress, isOnSquare, traceStreet, traceEllipse, projectedGroundY, unprojectGroundY } from './routes.js';
 import { STEP, makeRider, skate, canGrab, canReleaseToRoad } from './skate.js';
@@ -52,7 +54,7 @@ const debug = new URLSearchParams(location.search).get('debug') === '1';
 let progress = makeProgress();
 let size, baseZoom, pixelRatio;
 let player = makeRider();
-const riderPose = {heading:player.heading,lean:0,reach:0,reachSide:1,gripX:0,gripY:0};
+let riderPose = makeRiderAnimation(player);
 let finishPose = null;
 let state = 'ready';
 let pointer = null, mouseHeld = false, spaceHeld = false, pushQueued = false;
@@ -141,7 +143,7 @@ function reset() {
   if (touchOnly.matches || (state==='ready' && play.disabled)) return;
   initializeSound();
   player = makeRider();
-  Object.assign(riderPose,{heading:player.heading,lean:0,reach:0,reachSide:1,gripX:0,gripY:0});
+  riderPose = makeRiderAnimation(player);
   finishPose = null;
   state = 'run';
   Object.assign(camera,openingCamera);
@@ -343,19 +345,7 @@ function update(dt) {
   const event = skate(player,cursorWorld(),mouseHeld || spaceHeld,dt,pushQueued);
   pushQueued = false;
   if (event) sound(event === 'release' && cleanRelease ? 'cleanRelease' : event);
-  const activeLamp = player.attached?.lamp;
-  if (activeLamp) {
-    const dy = projectedGroundY(activeLamp.x,activeLamp.y)-projectedGroundY(player.x,player.y);
-    riderPose.reachSide = activeLamp.x-player.x+skew*dy<0 ? -1 : 1;
-    riderPose.gripX = activeLamp.x-2-player.x;
-    riderPose.gripY = dy;
-  }
-  const smoothing = 1-Math.exp(-13*dt);
-  const angle = player.heading-riderPose.heading;
-  riderPose.heading += Math.atan2(Math.sin(angle),Math.cos(angle))*smoothing;
-  riderPose.lean += (player.slip*8-riderPose.lean)*smoothing;
-  riderPose.reach += ((player.attached ? 1 : 0)-riderPose.reach)*smoothing;
-  if (!player.attached && riderPose.reach < .002) riderPose.reach = 0;
+  updateRiderAnimation(riderPose,player,dt,skew);
   elapsed += dt;
   const skatingHard = Math.abs(player.slip)>.43 || event === 'bump';
   markTimer += dt;
@@ -508,7 +498,7 @@ function draw(releaseReady) {
     drawLamp(ctx,lamp,lamp===candidate,lamp===active,animation,releaseReady && lamp===active);
   }
   drawPlanterTrees(ctx,player,false);
-  drawRider(ctx,player,riderPose,animation,finishPose,skew,state === 'run' || state === 'paused');
+  drawRider(ctx,player,riderPose,animation,finishPose,skew,state === 'run' || state === 'paused',debug);
   drawScenery(ctx,view,player,true);
   drawPlanterTrees(ctx,player,true);
   if (debug) drawDebug(ctx,view,player,camera,progress);
