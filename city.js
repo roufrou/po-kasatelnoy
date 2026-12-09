@@ -1241,7 +1241,28 @@ export function drawDebug(ctx,view,rider,camera,progress) {
     outline(corners.map(([d,w]) => [g.x+d*g.dx-w*g.dy,g.y+d*g.dy+w*g.dx]),
       g===route.finish ? '#fff0a5' : next.includes(g) ? '#92daff' : '#84a1ce');
   }
-  outline([[rider.x,rider.y],[rider.x+rider.vx,rider.y+rider.vy]],'#ff716a',3);
+  const vector=(dx,dy,color,width)=>outline([[rider.x,rider.y],[rider.x+dx,rider.y+dy]],color,width);
+  const cx=Math.cos(rider.heading), cy=Math.sin(rider.heading);
+  vector(rider.vx*.55,rider.vy*.55,'#67dcff',4);
+  vector(cx*54,cy*54,'#fff0ca',2);
+  vector(Math.cos(rider.desiredHeading)*72,Math.sin(rider.desiredHeading)*72,'#62e994',2);
+  vector(cx*(rider.forward??0)*.25,cy*(rider.forward??0)*.25,'#ddb981',1);
+  vector(-cy*(rider.lateral??0),cx*(rider.lateral??0),'#ff9c50',3);
+  if (rider.lastNormal) vector(rider.lastNormal.x*32,rider.lastNormal.y*32,'#ff5656',3);
+  ctx.save();
+  const ratio=ctx.canvas.width/ctx.canvas.clientWidth;
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.font='13px monospace';
+  const fields=[
+    `v ${rider.speed.toFixed(1)}   a ${(rider.forwardAcceleration??0).toFixed(1)}   slip ${Math.abs(rider.slip*100).toFixed(0)}%`,
+    `${rider.surface}   ${rider.pushPhase??'roll'}   impact loss ${rider.impactLoss.toFixed(1)}`,
+    `lamp ${rider.attached?.lamp.id??'-'}   radius ${rider.attached?.radius.toFixed(1)??'-'}`
+  ];
+  ctx.fillStyle='#20212a';
+  ctx.fillRect(12,78,330,62);
+  ctx.fillStyle='#fff2d5';
+  fields.forEach((field,i)=>ctx.fillText(field,20,95+17*i));
+  ctx.restore();
   outline([[camera.x-13,camera.y],[camera.x+13,camera.y]],'#eef4ff');
   outline([[camera.x,camera.y-13],[camera.x,camera.y+13]],'#eef4ff');
   ctx.restore();

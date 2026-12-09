@@ -113,10 +113,25 @@ export function shoreX(y) {
   return shore.at(-1).x;
 }
 
-const segments = roads.flatMap(({points,width,sidewalk}) => points.slice(1).map((b,i) => {
+const segments = roads.flatMap(({id,district,points,width,sidewalk}) => points.slice(1).map((b,i) => {
   const a = points[i], dx = b.x-a.x, dy = b.y-a.y;
-  return {a,dx,dy,lengthSquared:dx*dx+dy*dy,radius:width/2+sidewalk};
+  return {surface:district==="park" ? "sand" : id.startsWith("square-") ? "stone" : "asphalt",a,dx,dy,lengthSquared:dx*dx+dy*dy,radius:width/2+sidewalk};
 }));
+
+export function surfaceAt(x,y) {
+  const square = squares[0];
+  if (Math.hypot((x-square.x)/square.rx,(y-square.y)/square.ry)<=1) return 'stone';
+  let nearest = -Infinity, surface = 'asphalt';
+  for (const segment of segments) {
+    const {a,dx,dy,radius,lengthSquared} = segment;
+    const px=x-a.x, py=y-a.y;
+    if (Math.abs(px)>Math.abs(dx)+radius || Math.abs(py)>Math.abs(dy)+radius) continue;
+    const t=Math.max(0,Math.min(1,(px*dx+py*dy)/lengthSquared));
+    const clearance=radius-Math.hypot(px-t*dx,py-t*dy);
+    if (clearance>nearest) {nearest=clearance; surface=segment.surface;}
+  }
+  return surface;
+}
 
 export function streetClearance(x,y) {
   let clearance = -Infinity;

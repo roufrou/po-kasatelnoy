@@ -47,7 +47,7 @@ const touchOnly = matchMedia('(any-pointer: coarse) and (not (any-pointer: fine)
 const openingCamera = {x:route.start.x,y:route.start.y+92};
 const camera = {...openingCamera};
 const skew = .235, depth = .84;
-const recordKey = 'tangent.best.park-and-west.relief.v2';
+const recordKey = 'tangent.best.park-and-west.dynamics.v3';
 const debug = new URLSearchParams(location.search).get('debug') === '1';
 let displayedView;
 let progress = makeProgress();
@@ -281,7 +281,7 @@ canvas.addEventListener('mousedown',(event) => {
   if (event.button !== 0 && event.button !== 2) return;
   steer(event);
   if (event.button === 0) mouseHeld = true;
-  if (event.button === 2) pushQueued = !player.attached && player.pushTime===null;
+  if (event.button === 2) pushQueued = !player.attached;
 });
 canvas.addEventListener('contextmenu',(event) => {
   if (state === 'run') event.preventDefault();
@@ -328,7 +328,11 @@ function screenToWorld(x,y,view) {
 }
 
 function cursorWorld() {
-  return pointer && displayedView ? screenToWorld(pointer.x,pointer.y,displayedView) : null;
+  if (!pointer || !displayedView) return null;
+  const v=displayedView, dy=projectedGroundY(player.x,player.y)-v.projectedY;
+  const x=v.width*.5+(player.x-v.x+skew*dy)*v.zoom;
+  const y=v.height*.48+dy*depth*v.zoom;
+  return Math.hypot(pointer.x-x,pointer.y-y)>12 ? screenToWorld(pointer.x,pointer.y,v) : null;
 }
 
 function update(dt) {

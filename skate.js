@@ -1,17 +1,22 @@
-import { route, canOccupy, clearanceAt, slopeAcceleration } from './routes.js';
+import { route, surfaceAt, canOccupy, clearanceAt, slopeAcceleration } from './routes.js';
 
 const angleDistance = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const clamp = (n,low,high) => Math.max(low,Math.min(high,n));
 export const STEP = 1/120;
-export const PUSH = {contact:.14, release:.32, duration:.56};
+export const PUSH = {contact:.08, release:.26, duration:.56};
 const MAX_ROLL_SPEED = 125;
 const MAX_PUSH_SPEED = 190;
+
+// World units and seconds. Grip is a lateral damping rate per second.
+const tuning = { slowTurn:4.8, fastTurn:1.42, steeringResponse:16, pushForce:210,
+  rolling:1.7, airDrag:.00019, grip:4.6, slideDrag:.22, surfaceTime:.15,
+  surfaces:{asphalt:[1,1],stone:[1.05,.95],sand:[1.25,.85]} };
 
 export function makeRider() {
   const {heading} = route.start;
   const speed = 59;
   return {...route.start, vx:speed*Math.cos(heading), vy:speed*Math.sin(heading),
-    speed, slip:0, attached:null, blocked:false, pushTime:null};
+    speed, desiredHeading:heading, angularVelocity:0, gripScale:1, dragScale:1, surface:"asphalt", buffered:false, contact:false, lastNormal:null, impact:0, impactLoss:0, sinceImpact:Infinity, sinceRelease:Infinity, slip:0, attached:null, blocked:false, pushTime:null};
 }
 
 export function canGrab(p) {
@@ -45,11 +50,13 @@ function endArc(p) {
   // While attached, velocity already tracks the tangent at the current position.
   p.attached = null;
   p.blocked = true;
+  p.sinceRelease = 0;
 }
 
 function move(p,vx,vy,dt) {
   const dx = vx*dt, dy = vy*dt;
   if (canOccupy(p.x+dx,p.y+dy)) {
+    p.contact=false;
     p.x += dx;
     p.y += dy;
     return false;
@@ -72,17 +79,25 @@ function move(p,vx,vy,dt) {
     return true;
   }
   const impact = Math.min(0,(nx*vx+ny*vy)/length);
-  p.vx = (vx-impact*nx/length)*.98;
-  p.vy = (vy-impact*ny/length)*.98;
+  p.lastNormal = {x:nx/length,y:ny/length};
+  p.vx = vx-impact*nx/length;
+  p.vy = vy-impact*ny/length;
   const slide = dt*(1-low);
   if (canOccupy(p.x+p.vx*slide,p.y+p.vy*slide)) {
     p.x += p.vx*slide;
     p.y += p.vy*slide;
   }
-  return impact < -23;
+  const first = !p.contact && impact < -23;
+  p.contact = true;
+  if (first) {
+    p.sinceImpact=0;
+    p.impact=-impact/MAX_PUSH_SPEED;
+    p.impactLoss=Math.hypot(vx,vy)-Math.hypot(p.vx,p.vy);
+  }
+  return first;
 }
 
-export function skate(p, target, hold, dt = STEP, push = false) {
+function integrate(p, target, hold, dt, push) {
   if (!hold) {
     p.blocked = false;
     if (p.attached) {
@@ -100,6 +115,7 @@ export function skate(p, target, hold, dt = STEP, push = false) {
     const angle = Math.atan2(y,x);
     p.attached = {lamp,radius,angle,direction};
     p.pushTime = null;
+    p.buffered=false;
     p.speed = Math.abs(tangent);
     p.heading = angle+direction*Math.PI/2;
     p.vx = Math.cos(p.heading)*p.speed;
@@ -128,34 +144,67 @@ export function skate(p, target, hold, dt = STEP, push = false) {
     endArc(p);
   }
 
-  if (target) {
-    const dx = target.x-p.x, dy = target.y-p.y;
-    if (Math.hypot(dx,dy)>14) {
-      const turn = angleDistance(Math.atan2(dy,dx),p.heading);
-      p.heading += clamp(turn,-4.8*dt,4.8*dt);
-    }
+  if (target) p.desiredHeading = Math.atan2(target.y-p.y,target.x-p.x);
+  let turn = angleDistance(p.desiredHeading,p.heading);
+  if (Math.abs(turn)>Math.PI-.09 && Math.abs(p.angularVelocity)>.1)
+    turn=Math.sign(p.angularVelocity)*Math.abs(turn);
+  const fraction=clamp(p.speed/MAX_PUSH_SPEED,0,1);
+  const rate=tuning.slowTurn+(tuning.fastTurn-tuning.slowTurn)*fraction;
+  const requested=clamp(turn*9,-rate,rate);
+  p.angularVelocity+=(requested-p.angularVelocity)*(-Math.expm1(-tuning.steeringResponse*dt));
+  p.heading+=p.angularVelocity*dt;
+  const cx=Math.cos(p.heading), cy=Math.sin(p.heading);
+  let forward=p.vx*cx+p.vy*cy, lateral=-p.vx*cy+p.vy*cx;
+  p.surface=surfaceAt(p.x,p.y);
+  const [drag,grip]=tuning.surfaces[p.surface];
+  const blend=-Math.expm1(-dt/tuning.surfaceTime);
+  p.dragScale+=(drag-p.dragScale)*blend;
+  p.gripScale+=(grip-p.gripScale)*blend;
+  lateral*=Math.exp(-tuning.grip*p.gripScale*(1-.46*fraction)*dt);
+  if (push && p.pushTime!==null && PUSH.duration-p.pushTime<.10) p.buffered=true;
+  if ((push || p.buffered) && p.pushTime===null) {
+    p.pushTime=0;
+    p.buffered=false;
   }
-  const travel = p.speed<8 ? p.heading : Math.atan2(p.vy,p.vx);
-  const mismatch = angleDistance(p.heading,travel);
-  p.slip = Math.sin(mismatch);
-  const traction = 6.1-p.speed*.031;
-  const direction = travel+clamp(mismatch,-traction*dt,traction*dt);
-  const slope = slopeAcceleration(p.x,p.y,direction);
-  if (push && p.pushTime===null) p.pushTime = 0;
-  let thrust = 0;
+  let thrust=0;
   if (p.pushTime!==null) {
-    const next = p.pushTime+dt;
-    const planted = Math.max(0,Math.min(next,PUSH.release)-Math.max(p.pushTime,PUSH.contact));
-    thrust = 148.5*planted*Math.max(0,Math.cos(mismatch));
-    p.pushTime = next<PUSH.duration ? next : null;
+    const next=p.pushTime+dt;
+    const planted=Math.max(0,Math.min(next,PUSH.release)-Math.max(p.pushTime,PUSH.contact));
+    thrust=tuning.pushForce*planted*(1-.8*fraction*fraction);
+    p.pushTime=next<PUSH.duration ? next : null;
   }
-  const rollingLimit = Math.max(MAX_ROLL_SPEED,p.speed);
-  const limit = thrust>0 ? MAX_PUSH_SPEED : rollingLimit;
-  const speed = clamp(p.speed+(18+slope-.165*p.speed-Math.abs(p.slip)*p.speed*.27)*dt+thrust,0,limit);
-  p.vx = Math.cos(direction)*speed;
-  p.vy = Math.sin(direction)*speed;
+  forward+=thrust;
+  const vx=forward*cx-lateral*cy, vy=forward*cy+lateral*cx;
+  const magnitude=Math.hypot(vx,vy);
+  const direction=magnitude ? Math.atan2(vy,vx) : p.heading;
+  const resistance=(tuning.rolling+tuning.airDrag*magnitude*magnitude)*p.dragScale+
+    Math.abs(lateral)*tuning.slideDrag;
+  const speed=clamp(magnitude+(slopeAcceleration(p.x,p.y,direction)-resistance)*dt,0,
+    thrust ? MAX_PUSH_SPEED : Math.max(MAX_ROLL_SPEED,p.speed));
+  p.vx=Math.cos(direction)*speed;
+  p.vy=Math.sin(direction)*speed;
   const collision = move(p,p.vx,p.vy,dt);
   p.speed = Math.hypot(p.vx,p.vy);
   if (collision) p.pushTime = null;
   return collision ? 'bump' : undefined;
+}
+
+export function skate(p,target,hold,dt=STEP,push=false) {
+  const vx=p.vx, vy=p.vy, heading=p.heading;
+  p.sinceImpact+=dt;
+  p.sinceRelease+=dt;
+  const event=integrate(p,target,hold,dt,push);
+  const cx=Math.cos(p.heading), cy=Math.sin(p.heading);
+  p.forward=p.vx*cx+p.vy*cy;
+  p.lateral=-p.vx*cy+p.vy*cx;
+  p.slip=p.speed>1 ? p.lateral/p.speed : 0;
+  p.travel=Math.atan2(p.vy,p.vx);
+  p.normalizedSpeed=p.speed/MAX_PUSH_SPEED;
+  p.forwardAcceleration=((p.vx-vx)*cx+(p.vy-vy)*cy)/dt;
+  p.lateralAcceleration=(-(p.vx-vx)*cy+(p.vy-vy)*cx)/dt;
+  if (p.attached) p.angularVelocity=event==='grab' ? 0 : angleDistance(p.heading,heading)/dt;
+  p.arcLoad=p.attached ? p.speed*p.speed/p.attached.radius : 0;
+  p.pushPhase=p.pushTime===null ? 'roll' : p.pushTime<PUSH.contact ? 'prepare' :
+    p.pushTime<PUSH.release ? 'contact' : 'recover';
+  return event;
 }
