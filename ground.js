@@ -77,7 +77,7 @@ function planGround(view) {
   // A full ring covers side branches as well as the road ahead.
   const neighbors = tilesIn(box,1).filter(tile => !visible.includes(tile));
   preview.keep = true;
-  requested = [...visible,preview,...neighbors];
+  requested = [preview,...visible,...neighbors];
   requestTiles();
 }
 
@@ -91,5 +91,5 @@ export function drawGround(ctx,view) {
   for (const {image,x,y} of visible) {
     if (image) ctx.drawImage(image,x,y);
   }
-  return !missing || (!!preview.image && visible.every(tile => tile.image || tile.retryAt));
+  return !missing || Boolean(preview.image);
 }
