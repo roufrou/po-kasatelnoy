@@ -148,13 +148,14 @@ export function riderSkeleton(a,p,skew,finishTime=null,record=false,rolling=true
   const preparation=push===null ? 0 : ease(push/PUSH.contact);
   const returning=push===null ? 0 : ease((push-PUSH.release)/(PUSH.duration-PUSH.release));
   const stride=preparation*(1-returning);
+  const stanceLift=5*(1-stride)*(1-standing);
   const release=a.releaseWeight*(1-ease(p.sinceRelease/.27));
   const impact=p.impact*ease(p.sinceImpact/.042)*(1-ease((p.sinceImpact-.042)/.42));
   const grip=a.gripWeight;
   const load=grip*clamp(p.arcLoad/460);
   const bump=rolling ? Math.sin(a.distance*1.13)*a.rough*a.air : 0;
   const roll=rolling ? a.roll : 0;
-  const hip=[(dx*(2+stride*4)+impact*3)*(1-standing),-27+4*a.bend+3*stride+3*impact+bump];
+  const hip=[(dx*(2+stride*4)+impact*3)*(1-standing),-27+4*a.bend+3*stride+3*impact+bump-stanceLift];
   const lean=clamp(a.lean+a.pitch*dx+a.handSide*load*.24+impact*.31,-.61,.61)*(1-standing);
   const toward=p.attached ? p.attached.lamp.x-p.x+skew*(projectedGroundY(p.attached.lamp.x,p.attached.lamp.y)-ground) : 0;
   const reachShift=clamp(toward/36,-1,1)*load;
@@ -177,7 +178,7 @@ export function riderSkeleton(a,p,skew,finishTime=null,record=false,rolling=true
       return [x-p.x+skew*depth,depth-z];
     };
     const foot=pose.point;
-    const hipLocal=[side*7+stride*4,-3-stride*2,28-3*a.bend-3*impact];
+    const hipLocal=[side*7+stride*4,-3-stride*2,28-3*a.bend-3*impact+stanceLift];
     if (standing>0) {
       foot[0]*=1-standing*.55;
       foot[2]*=1-standing;
