@@ -72,6 +72,15 @@ export function solveLimb(start,target,upper,lower,side,minAngle,maxAngle) {
     end:[start[0]+ux*reach,start[1]+uy*reach], reachable:Math.abs(length-reach)<.01};
 }
 
+// Hands in shoulder-local coordinates, in drawing units. The leading arm
+// stays closer to the ribs until it is needed for balance.
+const stanceHands={
+  cruise:[[-3,26],[7,24]],
+  descent:[[-8,23],[13,19]],
+  carve:[[-15,17],[17,13]],
+  slide:[[-21,11],[20,8]]
+};
+
 export function riderSkeleton(a,p,skew,finishTime=null,record=false,rolling=true) {
   const ground=projectedGroundY(p.x,p.y);
   const hx=Math.cos(p.heading), hy=Math.sin(p.heading);
@@ -91,10 +100,13 @@ export function riderSkeleton(a,p,skew,finishTime=null,record=false,rolling=true
   const load=grip*clamp(p.arcLoad/460);
   const bump=rolling ? Math.sin(a.distance*1.13)*a.rough*a.air : 0;
   const roll=rolling ? a.roll : 0;
-  const hip=[(dx*2+stride*3+impact*3)*(1-standing),-23+6*a.bend+3*stride+4*impact+bump];
+  const hip=[(dx*(2+stride*4)+impact*3)*(1-standing),-27+7*a.bend+3*stride+4*impact+bump];
   hip[1]=Math.min(hip[1],-Math.abs(forwardY)*13*(1-standing)-12);
   const lean=clamp(a.lean+a.pitch*dx+a.handSide*load*.24+impact*.31,-.61,.61)*(1-standing);
-  const chest=[hip[0]+Math.sin(lean)*22,hip[1]-Math.cos(lean)*22];
+  const toward=p.attached ? p.attached.lamp.x-p.x+skew*(projectedGroundY(p.attached.lamp.x,p.attached.lamp.y)-ground) : 0;
+  const reachShift=clamp(toward/36,-1,1)*load;
+  const chest=[hip[0]+Math.sin(lean)*18+reachShift*6+dx*(2+3*a.bend),
+    hip[1]-Math.cos(lean)*20+2*a.bend];
   const shoulders=a.twist*(1-standing);
   const neck=[chest[0]+dx,chest[1]-5];
   const head=[neck[0]+dx*(2+2*shoulders),neck[1]-4];
@@ -104,7 +116,7 @@ export function riderSkeleton(a,p,skew,finishTime=null,record=false,rolling=true
   const legs=[], arms=[];
   for (const side of [-1,1]) {
     const along=13*side;
-    const across=side*2*Math.cos(roll);
+    const across=side*3.8*Math.cos(roll);
     const foot=[mix(dx*along-forwardY*across,side*8.6,standing),
       mix(forwardY*along+dx*across+side*2*Math.sin(roll)-1,side*1.8,standing)];
     let planted=false;
@@ -116,19 +128,35 @@ export function riderSkeleton(a,p,skew,finishTime=null,record=false,rolling=true
       if (p.pushPhase==='recover') foot[1]-=7*Math.sin(Math.PI*returning);
       planted=p.pushPhase==='contact';
     }
-    const socket=[hip[0]+side*5,hip[1]];
+    // Hip sockets follow the deck axis, keeping each hip above its own boot
+    // even when the deck turns through a half circle.
+    const socket=[hip[0]+side*mix(dx*6-forwardY*2.8,5,standing),
+      hip[1]+side*forwardY*5*(1-standing)];
     if (side<0 && push!==null) {
       const excess=Math.hypot(foot[0]-socket[0],foot[1]-3-socket[1])-32;
       // Lift an exhausted stroke before the IK clamp starts dragging the shoe.
       foot[1]-=clamp(excess*.75,0,8)*stride;
       planted=planted && excess<=0;
     }
-    const leg=solveLimb(socket,[foot[0],foot[1]-3],17.5,17.5,side,.30,3.09);
+    // Solve the bend in the plane facing the toes. Foreshorten its
+    // displacement in the image when the toes point into the scene.
+    const leg=solveLimb(socket,[foot[0],foot[1]-3],17.5,17.5,1,.30,3.09);
+    const midX=(socket[0]+leg.end[0])/2, midY=(socket[1]+leg.end[1])/2;
+    leg.anatomicalJoint=leg.joint;
+    const toe=forwardY*.94-dx*.32;
+    leg.joint=[midX+(leg.joint[0]-midX)*toe,
+      midY+(leg.joint[1]-midY)*toe-(dx*.94+forwardY*.32)*3];
     legs.push({...leg,side,foot:[leg.end[0],leg.end[1]+3],planted:planted && leg.reachable});
 
-    const shoulder=[chest[0]+side*8*Math.cos(shoulders),chest[1]+3+side*(forwardY*3+shoulders*8)];
-    const target=[shoulder[0]+side*(11+4*a.air+5*Math.abs(a.skid)+8*impact+load*5),
-      shoulder[1]+12-6*a.air+side*stride*5-14*impact];
+    const shoulder=[chest[0]+side*7*Math.cos(shoulders),chest[1]+5+side*(forwardY*2+shoulders*7)];
+    const index=side<0 ? 0 : 1;
+    const hand=stanceHands.cruise[index].map((value,axis)=>{
+      let offset=mix(value,stanceHands.descent[index][axis],a.bend);
+      offset=mix(offset,stanceHands.carve[index][axis],clamp(Math.abs(a.lean)*2));
+      return mix(offset,stanceHands.slide[index][axis],Math.abs(a.skid));
+    });
+    const target=[shoulder[0]+hand[0]+side*(impact*8+load*8)+dx*stride*side*4,
+      shoulder[1]+hand[1]+side*stride*4-impact*13-load*6];
     if (side===a.handSide && finishTime===null) {
       const reach=p.attached ? grip : release;
       target[0]=mix(target[0],contact[0]+(p.attached ? 0 : dx*12*ease(p.sinceRelease/.15)),reach);

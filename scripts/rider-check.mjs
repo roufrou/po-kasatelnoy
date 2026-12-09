@@ -7,7 +7,9 @@ const skew=.23;
 const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 function checkSkeleton(s) {
   for (const [limbs,size] of [[s.arms,14],[s.legs,17.5]]) {
-    for (const {start,joint,end} of limbs) {
+    for (const limb of limbs) {
+      const {start,end}=limb;
+      const joint=limb.anatomicalJoint ?? limb.joint;
       assert.ok(Math.abs(length(start,joint)-size)<1e-8);
       assert.ok(Math.abs(length(joint,end)-size)<1e-8);
     }

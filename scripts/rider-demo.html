@@ -16,11 +16,14 @@
   <fieldset>
     <label>Сцена <select id="scene">
       <option value="roll">Качение</option><option value="push">Отталкивание</option>
-      <option value="turn">Поворот и занос</option><option value="grab">Зацеп и отпускание</option>
+      <option value="fast">Скоростная стойка</option><option value="prepare">Подготовка к толчку</option><option value="stroke">Активный толчок</option><option value="left">Левый поворот</option><option value="right">Правый поворот</option><option value="slide">Занос</option><option value="release">Отпускание</option><option value="turn">Поворот и занос</option><option value="grab">Зацеп и отпускание</option>
       <option value="hit">Столкновение на дуге</option>
     </select></label>
     <button id="play" type="button">Пауза</button>
     <label><input id="slow" type="checkbox" checked> ×0,35</label>
+    <label>Ракурс <input type="range" id="angle" min="0" max="315" step="45" value="0"></label>
+    <label>Скорость позы <input type="range" id="speed" min="0" max="100" value="35"></label>
+    <label>Наклон <input type="range" id="turn" min="-100" max="100" value="0"></label>
     <label><input id="debug" type="checkbox"> Скелет</label>
     <input id="position" type="range" min="0" value="0" aria-label="Кадр">
   </fieldset>

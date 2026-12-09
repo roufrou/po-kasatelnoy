@@ -1,4 +1,4 @@
-import {route,projectedGroundY} from '../routes.js';
+import {route,projectedGroundY,unprojectGroundY} from '../routes.js';
 import {STEP,makeRider,skate} from '../skate.js';
 import {makeRiderAnimation,updateRiderAnimation} from '../rider-animation.js';
 import {drawRider} from '../rider-render.js';
@@ -32,8 +32,36 @@ function sample(scene) {
   });
 }
 
+const angleInput=document.querySelector('#angle');
+const speedInput=document.querySelector('#speed');
+const turnInput=document.querySelector('#turn');
+
 function draw(index) {
-  const {p,animation,lamp}=frames[index];
+  const frame=frames[index];
+  const angle=+angleInput.value*Math.PI/180;
+  const p={...frame.p,heading:frame.p.heading+angle};
+  const animation={...frame.animation};
+  const rotate=(x,y)=>[p.x+(x-p.x)*Math.cos(angle)-(y-p.y)*Math.sin(angle),
+    p.y+(x-p.x)*Math.sin(angle)+(y-p.y)*Math.cos(angle)];
+  let lamp=frame.lamp;
+  if(lamp){
+    const [x,y]=rotate(lamp.x,lamp.y);
+    lamp={...lamp,x,y};
+    if(p.attached) p.attached={...p.attached,lamp};
+    if(p.sinceRelease<.27){
+      const gy=projectedGroundY(lamp.x,lamp.y)-projectedGroundY(p.x,p.y);
+      animation.releaseX=lamp.x-p.x+skew*gy;
+      animation.releaseY=gy;
+    }
+  }
+  const [px,py]=rotate(animation.plantX,unprojectGroundY(animation.plantX,animation.plantGround));
+  animation.plantX=px;
+  animation.plantGround=projectedGroundY(px,py);
+  animation.bend=+speedInput.value/100;
+  animation.air=animation.bend;
+  animation.lean+=+turnInput.value*.0035;
+  animation.twist+=+turnInput.value*.002;
+  if(select.value==='slide') animation.skid=.85;
   const ground=projectedGroundY(p.x,p.y);
   ctx.resetTransform();
   ctx.fillStyle='#aa7d75';
@@ -67,10 +95,17 @@ function draw(index) {
 
 function choose() {
   time=0;
-  frames=sample(select.value);
+  const presets={fast:['roll',70,95,0],prepare:['push',26,35,0],stroke:['push',43,40,0],
+    left:['roll',75,65,-75],right:['roll',75,65,75],slide:['turn',83,80,90],
+    release:['grab',131,72,0],grab:['grab',73,70,0],hit:['hit',60,65,0]};
+  const preset=presets[select.value];
+  frames=sample(preset?.[0] ?? select.value);
+  speedInput.value=preset?.[2] ?? 35;
+  turnInput.value=preset?.[3] ?? 0;
+  time=(preset?.[1] ?? 0)*STEP;
   slider.max=frames.length-1;
-  slider.value=0;
-  draw(0);
+  slider.value=Math.round(time/STEP);
+  draw(+slider.value);
 }
 function setRunning(value) {
   running=value;
@@ -93,5 +128,6 @@ slider.addEventListener('input',()=>{
   draw(+slider.value);
 });
 debug.addEventListener('change',()=>draw(+slider.value));
+for(const control of [angleInput,speedInput,turnInput]) control.addEventListener('input',()=>draw(+slider.value));
 choose();
 requestAnimationFrame(frame);
