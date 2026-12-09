@@ -49,7 +49,6 @@ const camera = {...openingCamera};
 const skew = .235, depth = .84;
 const recordKey = 'tangent.best.park-and-west.dynamics.v3';
 const debug = new URLSearchParams(location.search).get('debug') === '1';
-let displayedView;
 let progress = makeProgress();
 let size, baseZoom, pixelRatio;
 let player = makeRider();
@@ -151,7 +150,6 @@ function reset() {
   elapsed = accumulator = markTimer = 0;
   marks = [];
   progress = makeProgress();
-  displayedView = null;
   last = 0;
   notice.textContent = '';
   clock.textContent = '00.00';
@@ -327,9 +325,13 @@ function screenToWorld(x,y,view) {
   return {x:worldX,y:unprojectGroundY(worldX,view.projectedY+vertical)};
 }
 
+function currentView() {
+  return {...camera,...size,zoom:viewZoom(),projectedY:projectedGroundY(camera.x,camera.y)};
+}
+
 function cursorWorld() {
-  if (!pointer || !displayedView) return null;
-  const v=displayedView, dy=projectedGroundY(player.x,player.y)-v.projectedY;
+  if (!pointer) return null;
+  const v=currentView(), dy=projectedGroundY(player.x,player.y)-v.projectedY;
   const x=v.width*.5+(player.x-v.x+skew*dy)*v.zoom;
   const y=v.height*.48+dy*depth*v.zoom;
   return Math.hypot(pointer.x-x,pointer.y-y)>12 ? screenToWorld(pointer.x,pointer.y,v) : null;
@@ -465,14 +467,13 @@ function draw(releaseReady) {
   ctx.fillStyle = '#ad7b66';
   ctx.fillRect(0,0,size.width,size.height);
   ctx.translate(size.width*.5,size.height*.48);
-  const zoom = viewZoom();
+  const {zoom,projectedY} = currentView();
   ctx.scale(zoom,zoom);
   ctx.transform(1,0,skew,depth,0,0);
-  const projectedY = projectedGroundY(camera.x,camera.y);
   ctx.translate(-camera.x,-projectedY);
-  displayedView = {...camera,...size,zoom,projectedY};
+  const viewTransform = {...camera,...size,zoom,projectedY};
   const corners = [[0,0],[size.width,0],[0,size.height],[size.width,size.height]]
-    .map(([x,y]) => screenToWorld(x,y,displayedView));
+    .map(([x,y]) => screenToWorld(x,y,viewTransform));
   const view = {
     left:Math.min(...corners.map(p => p.x)),right:Math.max(...corners.map(p => p.x)),
     top:Math.min(...corners.map(p => p.y))-36,bottom:Math.max(...corners.map(p => p.y))+36,
