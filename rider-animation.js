@@ -10,7 +10,8 @@ export function ease(x) {
 export const angleDelta = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
 
 export const deck = {halfLength:27,halfWidth:8,height:4};
-const roadSide=15;
+const roadSide=13;
+const plantSide=17;
 const ankleHeight=3;
 const deckFeet=[[-13,0,deck.height],[13,0,deck.height]];
 
@@ -18,7 +19,7 @@ export function makeRiderAnimation(p) {
   return {
     bend:0, lean:0, pitch:0, twist:0, roll:0, rough:0, air:0, skid:0,
     wheel:0, distance:0, handSide:1, lamp:null, releaseX:0, releaseY:0, gripWeight:0, releaseWeight:0,
-    plantX:p.x, plantY:p.y
+    plantX:p.x, plantY:p.y, plantedAtContact:false
   };
 }
 
@@ -38,10 +39,12 @@ export function updateRiderAnimation(a,p,dt=STEP,skew=0) {
   a.air=mix(a.air,speed,weight);
   a.distance=(a.distance+p.speed*dt)%628.3185307179587;
   a.wheel=(a.wheel+p.speed*dt/3.5)%(2*Math.PI);
-  if (p.events.push) {
+  if (p.events.push) a.plantedAtContact=false;
+  if (p.pushPhase==='contact' && !a.plantedAtContact) {
     // Position the plant slightly forward of the board and beside the support foot.
-    const forward=p.speed*PUSH.contact-3;
-    const side=roadSide;
+    const forward=-3;
+    const side=plantSide;
+    a.plantedAtContact=true;
     a.plantX=p.x+Math.cos(p.heading)*forward-Math.sin(p.heading)*side;
     a.plantY=p.y+Math.sin(p.heading)*forward+Math.cos(p.heading)*side;
   }
@@ -93,9 +96,11 @@ function footPose(a,p,side,push,stride) {
 
   const hx=Math.cos(p.heading), hy=Math.sin(p.heading);
   const dx=a.plantX-p.x, dy=a.plantY-p.y;
-  const rawAlong=dx*hx+dy*hy, rawAcross=-dx*hy+dy*hx;
+  const preparing=push<PUSH.contact;
+  const rawAlong=preparing ? -3 : dx*hx+dy*hy;
+  const rawAcross=preparing ? plantSide : -dx*hy+dy*hx;
   const lift=ease((-rawAlong-14)/13)+ease((roadSide-rawAcross)/6);
-  const road=[clamp(rawAlong,-22,13),Math.max(roadSide,rawAcross),clamp(lift)*8];
+  const road=[clamp(rawAlong,-22,13),clamp(rawAcross,roadSide,22),clamp(lift)*8];
   if (push<PUSH.contact) {
     const phase=push/PUSH.contact;
     const travel=ease((phase-.12)/.64);
@@ -104,7 +109,7 @@ function footPose(a,p,side,push,stride) {
       yaw:Math.PI/2*(1-travel),planted:false};
   }
   if (push<PUSH.release)
-    return {point:road,yaw:0,planted:road[2]<.01 && rawAcross>=roadSide && rawAlong>=-22 && rawAlong<=13};
+    return {point:road,yaw:0,planted:road[2]<.01 && rawAcross>=roadSide && rawAcross<=22 && rawAlong>=-22 && rawAlong<=13};
 
   const phase=(push-PUSH.release)/(PUSH.duration-PUSH.release);
   const travel=ease((phase-.19)/.61);
