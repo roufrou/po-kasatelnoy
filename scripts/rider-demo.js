@@ -1,6 +1,6 @@
-import {route,projectedGroundY,unprojectGroundY} from '../routes.js';
+import {route,projectedGroundY} from '../routes.js';
 import {STEP,makeRider,skate} from '../skate.js';
-import {makeRiderAnimation,updateRiderAnimation} from '../rider-animation.js';
+import {deck,riderSkeleton,makeRiderAnimation,updateRiderAnimation} from '../rider-animation.js';
 import {drawRider} from '../rider-render.js';
 import {drawLamp} from '../city.js';
 
@@ -36,6 +36,62 @@ const angleInput=document.querySelector('#angle');
 const speedInput=document.querySelector('#speed');
 const turnInput=document.querySelector('#turn');
 
+const topView=document.querySelector('#top-view');
+
+function drawTop(p,animation,index) {
+  const view=riderSkeleton(animation,p,skew);
+  ctx.save();
+  ctx.translate(295,238);
+  ctx.scale(5,5);
+  ctx.fillStyle='#34374b';
+  ctx.fillRect(-deck.halfWidth,-deck.halfLength,2*deck.halfWidth,2*deck.halfLength);
+  ctx.fillStyle='#b68763';
+  ctx.fillRect(10,-deck.halfLength,23,2*deck.halfLength);
+  ctx.setLineDash([2,2]);
+  ctx.beginPath();
+  ctx.moveTo(0,-33);ctx.lineTo(0,33);
+  ctx.moveTo(-15,0);ctx.lineTo(33,0);
+  ctx.strokeStyle='#fff1c9';
+  ctx.lineWidth=.4;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle='#e5ad81';
+  ctx.beginPath();
+  const history=frames.slice(0,index+1).filter(frame=>frame.p.pushTime!==null);
+  history.forEach((frame,i)=>{
+    const [along,across]=riderSkeleton(frame.animation,frame.p,skew).legs[0].point;
+    if(i===0) ctx.moveTo(across,-along);
+    else ctx.lineTo(across,-along);
+  });
+  ctx.stroke();
+  for (const leg of view.legs) {
+    const [along,across]=leg.point;
+    ctx.save();
+    ctx.translate(across,-along);
+    ctx.rotate(leg.yaw-Math.PI/2);
+    ctx.fillStyle=leg.planted ? '#ffb372' : '#ece8dc';
+    ctx.beginPath();
+    ctx.roundRect(-4,-2.9,12,5.8,2.5);
+    ctx.fill();
+    ctx.strokeStyle='#4a5958';
+    ctx.beginPath();
+    ctx.moveTo(-2,0);ctx.lineTo(7,0);
+    ctx.lineTo(5,-1.1);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+  ctx.fillStyle='#fff0d7';
+  ctx.font='17px system-ui';
+  const [back,front]=view.legs;
+  ['Продольная ось ↑ · поперечная ось →',
+   'Угол стоп к деке',
+   `Передняя ${Math.round(front.yaw*180/Math.PI)}° · задняя ${Math.round(back.yaw*180/Math.PI)}°`,
+   `Высота задней стопы ${back.point[2].toFixed(1)}`,
+   back.planted ? 'Опора на дороге' : 'Траектория задней стопы выделена линией'
+  ].forEach((line,i)=>ctx.fillText(line,488,145+i*37));
+}
+
 function draw(index) {
   const frame=frames[index];
   const angle=+angleInput.value*Math.PI/180;
@@ -54,9 +110,9 @@ function draw(index) {
       animation.releaseY=gy;
     }
   }
-  const [px,py]=rotate(animation.plantX,unprojectGroundY(animation.plantX,animation.plantGround));
+  const [px,py]=rotate(animation.plantX,animation.plantY);
   animation.plantX=px;
-  animation.plantGround=projectedGroundY(px,py);
+  animation.plantY=py;
   animation.bend=+speedInput.value/100;
   animation.air=animation.bend;
   animation.lean+=+turnInput.value*.0035;
@@ -66,6 +122,7 @@ function draw(index) {
   ctx.resetTransform();
   ctx.fillStyle='#aa7d75';
   ctx.fillRect(0,0,840,460);
+  if(topView.checked) {drawTop(p,animation,index);return;}
   ctx.translate(415,294);
   ctx.scale(3,3);
   ctx.transform(1,0,skew,1,0,0);
@@ -127,6 +184,7 @@ slider.addEventListener('input',()=>{
   time=+slider.value*STEP;
   draw(+slider.value);
 });
+topView.addEventListener('change',()=>draw(+slider.value));
 debug.addEventListener('change',()=>draw(+slider.value));
 for(const control of [angleInput,speedInput,turnInput]) control.addEventListener('input',()=>draw(+slider.value));
 choose();

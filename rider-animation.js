@@ -9,11 +9,16 @@ export function ease(x) {
 }
 export const angleDelta = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
 
+export const deck = {halfLength:27,halfWidth:8,height:4};
+const roadSide=15;
+const ankleHeight=3;
+const deckFeet=[[-13,0,deck.height],[13,0,deck.height]];
+
 export function makeRiderAnimation(p) {
   return {
     bend:0, lean:0, pitch:0, twist:0, roll:0, rough:0, air:0, skid:0,
     wheel:0, distance:0, handSide:1, lamp:null, releaseX:0, releaseY:0, gripWeight:0, releaseWeight:0,
-    plantX:p.x, plantGround:projectedGroundY(p.x,p.y)
+    plantX:p.x, plantY:p.y
   };
 }
 
@@ -35,11 +40,10 @@ export function updateRiderAnimation(a,p,dt=STEP,skew=0) {
   a.wheel=(a.wheel+p.speed*dt/3.5)%(2*Math.PI);
   if (p.events.push) {
     // Position the plant slightly forward of the board and beside the support foot.
-    const forward=6+Math.min(10,p.speed*.045);
-    const side=-12;
+    const forward=p.speed*PUSH.contact-3;
+    const side=roadSide;
     a.plantX=p.x+Math.cos(p.heading)*forward-Math.sin(p.heading)*side;
-    const plantY=p.y+Math.sin(p.heading)*forward+Math.cos(p.heading)*side;
-    a.plantGround=projectedGroundY(a.plantX,plantY);
+    a.plantY=p.y+Math.sin(p.heading)*forward+Math.cos(p.heading)*side;
   }
   if (p.events.grab) {
     a.lamp=p.events.grab;
@@ -81,6 +85,49 @@ const stanceHands={
   slide:[[-21,11],[20,8]]
 };
 
+// Board space uses along-deck, across-deck and height coordinates.
+function footPose(a,p,side,push,stride) {
+  const [along,across,z]=deckFeet[side>0 ? 1 : 0];
+  if (push===null || side>0)
+    return {point:[along,across,z],yaw:Math.PI/2-stride*1.04,planted:false};
+
+  const hx=Math.cos(p.heading), hy=Math.sin(p.heading);
+  const dx=a.plantX-p.x, dy=a.plantY-p.y;
+  const rawAlong=dx*hx+dy*hy, rawAcross=-dx*hy+dy*hx;
+  const lift=ease((-rawAlong-14)/13)+ease((roadSide-rawAcross)/6);
+  const road=[clamp(rawAlong,-22,13),Math.max(roadSide,rawAcross),clamp(lift)*8];
+  if (push<PUSH.contact) {
+    const phase=push/PUSH.contact;
+    const travel=ease((phase-.12)/.64);
+    const height=mix(z,11,ease(phase/.25))*(1-ease((phase-.77)/.23))+road[2]*ease((phase-.77)/.23);
+    return {point:[mix(along,road[0],travel),mix(across,road[1],travel),height],
+      yaw:Math.PI/2*(1-travel),planted:false};
+  }
+  if (push<PUSH.release)
+    return {point:road,yaw:0,planted:road[2]<.01 && rawAcross>=roadSide && rawAlong>=-22 && rawAlong<=13};
+
+  const phase=(push-PUSH.release)/(PUSH.duration-PUSH.release);
+  const travel=ease((phase-.19)/.61);
+  const elevation=mix(road[2],12,ease(phase/.24));
+  return {point:[mix(road[0],along,travel),mix(road[1],across,travel),
+    mix(elevation,z,ease((phase-.78)/.22))],yaw:Math.PI/2*travel,planted:false};
+}
+
+function legInBoardSpace(socket,ankle,yaw) {
+  const length=21.5;
+  const delta=ankle.map((v,i)=>v-socket[i]);
+  const distance=Math.hypot(...delta);
+  const axis=delta.map(v=>v/distance);
+  const reach=Math.min(distance,2*length-.05);
+  const end=axis.map((v,i)=>socket[i]+v*reach);
+  const toe=[Math.cos(yaw),Math.sin(yaw),0];
+  const dot=axis.reduce((sum,v,i)=>sum+v*toe[i],0);
+  const bend=toe.map((v,i)=>v-dot*axis[i]);
+  const amplitude=Math.sqrt(length**2-(reach/2)**2)/Math.hypot(...bend);
+  const joint=end.map((v,i)=>(v+socket[i])/2+bend[i]*amplitude);
+  return {start:socket,joint,end,reachable:distance<=reach+.01};
+}
+
 export function riderSkeleton(a,p,skew,finishTime=null,record=false,rolling=true) {
   const ground=projectedGroundY(p.x,p.y);
   const hx=Math.cos(p.heading), hy=Math.sin(p.heading);
@@ -88,6 +135,8 @@ export function riderSkeleton(a,p,skew,finishTime=null,record=false,rolling=true
   const angle=Math.atan2(dy,hx+skew*dy);
   const dx=Math.cos(angle), forwardY=Math.sin(angle);
   const boardAngle=angle-Math.PI/2;
+  const sideDepth=(projectedGroundY(p.x-12*hy,p.y+12*hx)-projectedGroundY(p.x+12*hy,p.y-12*hx))/24;
+  const boardBasis=[-hy+skew*sideDepth,sideDepth-Math.sin(a.roll),-(hx+skew*dy),-dy];
   const standing=finishTime===null ? 0 : ease(finishTime/.48);
   const pickup=finishTime===null ? 0 : ease((finishTime-.28)/.57);
   const push=finishTime===null ? p.pushTime : null;
@@ -100,8 +149,7 @@ export function riderSkeleton(a,p,skew,finishTime=null,record=false,rolling=true
   const load=grip*clamp(p.arcLoad/460);
   const bump=rolling ? Math.sin(a.distance*1.13)*a.rough*a.air : 0;
   const roll=rolling ? a.roll : 0;
-  const hip=[(dx*(2+stride*4)+impact*3)*(1-standing),-27+7*a.bend+3*stride+4*impact+bump];
-  hip[1]=Math.min(hip[1],-Math.abs(forwardY)*13*(1-standing)-12);
+  const hip=[(dx*(2+stride*4)+impact*3)*(1-standing),-27+4*a.bend+3*stride+3*impact+bump];
   const lean=clamp(a.lean+a.pitch*dx+a.handSide*load*.24+impact*.31,-.61,.61)*(1-standing);
   const toward=p.attached ? p.attached.lamp.x-p.x+skew*(projectedGroundY(p.attached.lamp.x,p.attached.lamp.y)-ground) : 0;
   const reachShift=clamp(toward/36,-1,1)*load;
@@ -115,38 +163,29 @@ export function riderSkeleton(a,p,skew,finishTime=null,record=false,rolling=true
   const contact=[gripX-a.handSide*3,gripY-34];
   const legs=[], arms=[];
   for (const side of [-1,1]) {
-    const along=13*side;
-    const across=side*3.8*Math.cos(roll);
-    const foot=[mix(dx*along-forwardY*across,side*8.6,standing),
-      mix(forwardY*along+dx*across+side*2*Math.sin(roll)-1,side*1.8,standing)];
-    let planted=false;
-    if (side<0 && push!==null) {
-      const plantY=a.plantGround-ground;
-      foot[0]=mix(foot[0],a.plantX-p.x+skew*plantY,stride);
-      foot[1]=mix(foot[1],plantY,stride);
-      if (p.pushPhase==='prepare') foot[1]-=4*Math.sin(Math.PI*push/PUSH.contact);
-      if (p.pushPhase==='recover') foot[1]-=7*Math.sin(Math.PI*returning);
-      planted=p.pushPhase==='contact';
+    const pose=footPose(a,p,side,push,stride);
+    const deckHeight=pose.point[2];
+    if (side>0 || push===null) pose.point[2]+=pose.point[1]*Math.sin(roll);
+    const project=([along,across,z])=>{
+      const x=p.x+hx*along-hy*across, y=p.y+hy*along+hx*across;
+      const depth=projectedGroundY(x,y)-ground;
+      return [x-p.x+skew*depth,depth-z];
+    };
+    const foot=pose.point;
+    const hipLocal=[side*7+stride*4,-3-stride*2,28-3*a.bend-3*impact];
+    if (standing>0) {
+      foot[0]*=1-standing*.55;
+      foot[2]*=1-standing;
     }
-    // Hip sockets follow the deck axis, keeping each hip above its own boot
-    // even when the deck turns through a half circle.
-    const socket=[hip[0]+side*mix(dx*6-forwardY*2.8,5,standing),
-      hip[1]+side*forwardY*5*(1-standing)];
-    if (side<0 && push!==null) {
-      const excess=Math.hypot(foot[0]-socket[0],foot[1]-3-socket[1])-32;
-      // Lift an exhausted stroke before the IK clamp starts dragging the shoe.
-      foot[1]-=clamp(excess*.75,0,8)*stride;
-      planted=planted && excess<=0;
-    }
-    // Solve the bend in the plane facing the toes. Foreshorten its
-    // displacement in the image when the toes point into the scene.
-    const leg=solveLimb(socket,[foot[0],foot[1]-3],17.5,17.5,1,.30,3.09);
-    const midX=(socket[0]+leg.end[0])/2, midY=(socket[1]+leg.end[1])/2;
-    leg.anatomicalJoint=leg.joint;
-    const toe=forwardY*.94-dx*.32;
-    leg.joint=[midX+(leg.joint[0]-midX)*toe,
-      midY+(leg.joint[1]-midY)*toe-(dx*.94+forwardY*.32)*3];
-    legs.push({...leg,side,foot:[leg.end[0],leg.end[1]+3],planted:planted && leg.reachable});
+    const ankle=[foot[0],foot[1],foot[2]+ankleHeight];
+    const leg=legInBoardSpace(hipLocal,ankle,pose.yaw);
+    const sole=[leg.end[0],leg.end[1],leg.end[2]-ankleHeight];
+    const shoeToe=project([sole[0]+Math.cos(pose.yaw),sole[1]+Math.sin(pose.yaw),sole[2]]);
+    const shoe=project(sole);
+    legs.push({start:project(leg.start),joint:project(leg.joint),end:project(leg.end),
+      local:leg,foot:shoe,point:pose.point,yaw:pose.yaw,reachable:leg.reachable,
+      shoeAngle:Math.atan2(shoeToe[1]-shoe[1],shoeToe[0]-shoe[0]),
+      depth:shoe[1]+sole[2],side,planted:pose.planted && leg.reachable && deckHeight===0});
 
     const shoulder=[chest[0]+side*7*Math.cos(shoulders),chest[1]+5+side*(forwardY*2+shoulders*7)];
     const index=side<0 ? 0 : 1;
@@ -173,5 +212,5 @@ export function riderSkeleton(a,p,skew,finishTime=null,record=false,rolling=true
   // Depth order uses ground projection, while bend signs remain fixed across views.
   const near=forwardY<0 ? -1 : 1;
   return {hip,chest,neck,head,legs,arms,near,contact,grip,release,impact,stride,
-    dx,lean,roll,boardAngle,pickup,standing};
+    dx,lean,roll,boardAngle,boardBasis,pickup,standing};
 }

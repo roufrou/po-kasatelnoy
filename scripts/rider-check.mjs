@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
 import {makeRider,skate,STEP} from '../skate.js';
 import {route} from '../routes.js';
-import {makeRiderAnimation,updateRiderAnimation,riderSkeleton} from '../rider-animation.js';
+import {deck,makeRiderAnimation,updateRiderAnimation,riderSkeleton} from '../rider-animation.js';
 
 const skew=.23;
-const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const length=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
 function checkSkeleton(s) {
-  for (const [limbs,size] of [[s.arms,14],[s.legs,17.5]]) {
+  for (const [limbs,size] of [[s.arms,14],[s.legs,21.5]]) {
     for (const limb of limbs) {
-      const {start,end}=limb;
-      const joint=limb.anatomicalJoint ?? limb.joint;
+      const {start,joint,end}=limb.local ?? limb;
       assert.ok(Math.abs(length(start,joint)-size)<1e-8);
       assert.ok(Math.abs(length(joint,end)-size)<1e-8);
     }
@@ -43,6 +42,7 @@ for (const speed of [0,59,190]) {
     for(let tick=0;tick<120;tick++) updateRiderAnimation(a,p,STEP,skew);
     const s=riderSkeleton(a,p,skew);
     checkSkeleton(s);
+    assert.ok(s.legs.every(l=>l.yaw===Math.PI/2 && l.point[2]===deck.height));
     assert.ok(s.legs.every(l=>l.reachable),JSON.stringify({speed,i,legs:s.legs}));
   }
 }
@@ -59,6 +59,8 @@ for(let i=0;i<70;i++){
   assert.ok(s.legs[1].reachable,'support foot must stay on deck');
   if(s.legs[0].planted){
     planted++;
+    assert.ok(s.legs[0].point[1]>deck.halfWidth+4);
+    assert.equal(s.legs[0].point[2],0);
     const x=s.legs[0].foot[0]-skew*s.legs[0].foot[1]+push.x;
     anchor??=x;
     assert.ok(Math.abs(x-anchor)<1e-8);

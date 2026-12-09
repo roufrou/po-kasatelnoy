@@ -1,5 +1,5 @@
 import {route, projectedGroundY} from './routes.js';
-import {angleDelta,riderSkeleton} from './rider-animation.js';
+import {angleDelta,deck,riderSkeleton} from './rider-animation.js';
 
 const ink='#37354b';
 
@@ -41,8 +41,9 @@ function limb(ctx, start, joint, end, widths, color) {
   ctx.beginPath();
   ctx.moveTo(...a);
   ctx.quadraticCurveTo(...b,...c);
-  ctx.lineTo(...d);
+  ctx.quadraticCurveTo(end[0],end[1]+1.7,...d);
   ctx.quadraticCurveTo(...e,...f);
+  ctx.quadraticCurveTo(start[0],start[1]-2,...a);
   ctx.closePath();
   ctx.fillStyle = color;
   ctx.fill();
@@ -51,11 +52,14 @@ function limb(ctx, start, joint, end, widths, color) {
   ctx.stroke();
 }
 
-function drawSkateboard(ctx, x, y, angle, roll=0, wheel=0) {
+function drawSkateboard(ctx, x, y, angle, roll=0, wheel=0, basis=null) {
   ctx.save();
   ctx.translate(x,y);
-  ctx.rotate(angle);
-  ctx.scale(Math.cos(roll),1);
+  if (basis) ctx.transform(...basis,0,deck.height);
+  else {
+    ctx.rotate(angle);
+    ctx.scale(Math.cos(roll),1);
+  }
   for (const truck of [-15,15]) {
     line(ctx,[[-10,truck],[10,truck]],ink,4);
     for (const side of [-1,1]) {
@@ -64,10 +68,36 @@ function drawSkateboard(ctx, x, y, angle, roll=0, wheel=0) {
       line(ctx,[[x,truck],[x+2*Math.cos(wheel),truck+2.6*Math.sin(wheel)]],'#a06f57',.9);
     }
   }
+  if (basis) {
+    ctx.restore();
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.transform(...basis,0,0);
+  }
   shape(ctx,[[-5,-26],[4,-27],[8,-22],[8,21],[4,26],[-4,27],[-8,22],[-8,-21]],'#edaf6e',ink,2.4);
   shape(ctx,[[-4,-23],[4,-24],[6,-19],[6,19],[3,23],[-4,23],[-6,19],[-6,-19]],'#2f354d');
   line(ctx,[[-2,-21],[3,-17]],'#db7954',2.2);
   line(ctx,[[-2,19],[3,15]],'#ceccaa',2.2);
+  ctx.restore();
+}
+
+function paintSneaker(ctx,x,y,angle) {
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.moveTo(-4,-2.6);
+  ctx.bezierCurveTo(-1,-3.8,3,-3.4,5.2,-3.1);
+  ctx.bezierCurveTo(9,-3,10,-.8,9,1.5);
+  ctx.quadraticCurveTo(7.5,3.2,4.5,3.1);
+  ctx.lineTo(-4.1,2.65);
+  ctx.quadraticCurveTo(-5.2,0,-4,-2.6);
+  ctx.fillStyle='#e8e3d7';
+  ctx.fill();
+  ctx.strokeStyle=ink;
+  ctx.lineWidth=1;
+  ctx.stroke();
+  line(ctx,[[5.2,2.1],[7.4,1.8],[8.7,.9]],'#b0aeb0',.8);
   ctx.restore();
 }
 
@@ -132,36 +162,38 @@ export function drawRider(ctx,p,state,animation,finish,skew,rolling,debug=false)
   ctx.save();
   ctx.translate(x,y);
   ctx.transform(1,0,-skew,1,0,0);
-  if (s.pickup<.24) drawSkateboard(ctx,0,0,s.boardAngle,s.roll,state.wheel);
+  if (s.pickup<.24) drawSkateboard(ctx,0,-deck.height,s.boardAngle,s.roll,state.wheel,s.boardBasis);
   const arm=(index,color)=>{
     const {start,joint,end}=s.arms[index];
     paintSleeve(ctx,start,joint,end,color);
   };
   const leg=index=>{
-    const {start,joint,end,foot,side}=s.legs[index];
+    const {start,joint,end,foot,side,shoeAngle}=s.legs[index];
     const denim=side>0 ? '#344864' : '#283a55';
-    limb(ctx,start,joint,end,[7.15,6.65,5.1],denim);
-    line(ctx,[[start[0]+2,start[1]+5],[joint[0]+2,joint[1]],[end[0]+2,end[1]-1]],'#607691',.9);
-    ctx.save();
-    ctx.translate(...foot);
-    const shoeAngle=s.boardAngle+Math.PI;
-    ctx.rotate(shoeAngle+angleDelta(-.18*side,shoeAngle)*s.standing);
-    shape(ctx,[[-4.5,-2.8],[3.5,-3.15],[6.3,-3.8],[8.5,-3.2],
-      [9.2,-1.7],[9.2,1.7],[8.5,3.2],[6.3,3.8],[-4.5,2.8]],'#fff9ee',ink,.8);
-    ctx.restore();
+    const angle=shoeAngle+angleDelta(-.18*side,shoeAngle)*s.standing;
+    paintSneaker(ctx,...foot,angle);
+    const cuff=[foot[0]+Math.cos(angle)*.6,foot[1]+Math.sin(angle)*.6-1];
+    limb(ctx,start,joint,cuff,[7.8,7.15,5.9],denim);
+    ctx.beginPath();
+    ctx.moveTo(start[0]+2.9,start[1]+5.5);
+    ctx.quadraticCurveTo(joint[0]+2.6,joint[1],(joint[0]+cuff[0])/2+2,(joint[1]+cuff[1])/2+2);
+    ctx.strokeStyle='#607691';
+    ctx.lineWidth=.8;
+    ctx.stroke();
   };
   arm(far,'#2c3b57');
-  leg(far);
-  leg(near);
+  const farLeg=Number(s.legs[0].depth>s.legs[1].depth);
+  leg(farLeg);
+  leg(1-farLeg);
 
   const fabric=-s.dx*state.air*3;
   ctx.beginPath();
   ctx.moveTo(left[0]-4,left[1]);
   ctx.quadraticCurveTo(cx,cy-3,right[0]+4,right[1]-1);
-  ctx.lineTo(right[0]+2,right[1]+7);
+  ctx.bezierCurveTo(right[0]+7,right[1]+2,right[0]+4,right[1]+8,right[0]+1,right[1]+10);
   ctx.quadraticCurveTo(px+7,hemY-5,px+9+fabric,hemY);
   ctx.quadraticCurveTo(px+fabric,hemY+2,px-9+fabric,hemY);
-  ctx.quadraticCurveTo(px-8,hemY-5,left[0]-2,left[1]+7);
+  ctx.bezierCurveTo(px-11,hemY-6,left[0]-1,left[1]+13,left[0]-4,left[1]+4);
   ctx.closePath();
   ctx.fillStyle='#a9adb5';
   ctx.fill();
@@ -183,7 +215,19 @@ export function drawRider(ctx,p,state,animation,finish,skew,rolling,debug=false)
       line(ctx,[start,joint,end],'#9deff7',1);
       for (const point of [start,joint,end]) oval(ctx,...point,1.6,1.6,'#caffff');
     }
-    for (const leg of s.legs) oval(ctx,...leg.foot,2.3,2.3,leg.planted ? '#ffb372' : '#a6f6a2');
+    ctx.save();
+    ctx.translate(0,-deck.height);
+    ctx.transform(...s.boardBasis,0,0);
+    ctx.strokeStyle='#a6f6a2';
+    ctx.lineWidth=.7;
+    ctx.strokeRect(-deck.halfWidth,-deck.halfLength,deck.halfWidth*2,deck.halfLength*2);
+    ctx.restore();
+    for (const leg of s.legs) {
+      const [x,y]=leg.foot;
+      const color=leg.planted ? '#ffb372' : '#a6f6a2';
+      oval(ctx,x,y,2,2,color);
+      line(ctx,[[x,y],[x+11*Math.cos(leg.shoeAngle),y+11*Math.sin(leg.shoeAngle)]],color,1);
+    }
     if (p.attached) {
       oval(ctx,...s.contact,2,2,'#ffb372');
       line(ctx,[s.arms[state.handSide<0 ? 0 : 1].end,s.contact],'#ffb372',1);
