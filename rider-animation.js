@@ -13,7 +13,7 @@ export const deck = {halfLength:27,halfWidth:8,height:4};
 const roadSide=13;
 const plantSide=17;
 const ankleHeight=3;
-const deckFeet=[[-13,0,deck.height],[13,0,deck.height]];
+const deckFeet=[[-11.5,0,deck.height],[11.5,0,deck.height]];
 
 export function makeRiderAnimation(p) {
   return {
@@ -178,7 +178,7 @@ export function riderSkeleton(a,p,skew,finishTime=null,record=false,rolling=true
       return [x-p.x+skew*depth,depth-z];
     };
     const foot=pose.point;
-    const hipLocal=[side*7+stride*4,-3-stride*2,28-3*a.bend-3*impact+stanceLift];
+    const hipLocal=[side*6+stride*4,-3-stride*2,28-3*a.bend-3*impact+stanceLift];
     if (standing>0) {
       foot[0]*=1-standing*.55;
       foot[2]*=1-standing;
